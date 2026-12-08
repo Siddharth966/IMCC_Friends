@@ -1,508 +1,613 @@
-import React, { useState, useEffect } from "react";
-import Navbar from "./Navbar";
-import { friends } from "../config/constants";
-import Friends from "./Friends";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { motion as Motion } from "framer-motion";
 import {
   ArrowRight,
   Users,
   Calendar,
-  Trophy,
   Mail,
   ChevronRight,
   Sparkles,
   Heart,
   Camera,
   GraduationCap,
-  ExternalLink,
+  ArrowUpRight,
+  MapPin,
+  Cake,
+  PartyPopper,
+  Mountain,
+  Landmark,
 } from "lucide-react";
+import Friends from "./Friends";
 import Footer from "./Footer";
+import SquadQuiz from "./SquadQuiz";
+import { friends, getFriendStats } from "../config/constants";
+import { Reveal, StaggerGrid, StaggerItem } from "./MotionPrimitives";
+import { getUpcomingBirthdays, handleImageError, copyToClipboard } from "../utils/helpers";
+
+const featuredEvents = [
+  {
+    to: "/memories/indradhanu",
+    img: "/assets/images/indradhanu.jpg",
+    tag: "Dance & Music",
+    tagColor: "bg-orange-500",
+    title: "Indradhanu & Freshers",
+    text: "Energetic stage dance performances that showcased our talents and celebrated our togetherness with creativity and joy.",
+    accent: "group-hover:text-orange-600",
+  },
+  {
+    to: "/memories/traditional",
+    img: "/assets/images/tradi.jpg",
+    tag: "Cultural Day",
+    tagColor: "bg-emerald-600",
+    title: "Traditional Elegance",
+    text: "Flowing sarees and crisp kurtas speaking the language of grace, elegance, and rich cultural heritage.",
+    accent: "group-hover:text-emerald-600",
+  },
+  {
+    to: "/memories/oracle",
+    img: "/assets/images/oracle.jpg",
+    tag: "Tech Event",
+    tagColor: "bg-sky-600",
+    title: "Oracle Yatra",
+    text: "Conducted sessions and volunteered in managing food, hospitality, creating a wonderful learning experience for everyone.",
+    accent: "group-hover:text-sky-600",
+  },
+];
+
+const quickHighlights = [
+  { label: "Birthday Bash", to: "/celebration/birthday", icon: PartyPopper, color: "text-pink-600 bg-pink-50 border-pink-200/70" },
+  { label: "Trekking Adventure", to: "/celebration/trekking", icon: Mountain, color: "text-emerald-600 bg-emerald-50 border-emerald-200/70" },
+  { label: "Temple Visit", to: "/celebration/temple", icon: Landmark, color: "text-amber-600 bg-amber-50 border-amber-200/70" },
+  { label: "87+ Photo Vault", to: "/gallery", icon: Camera, color: "text-indigo-600 bg-indigo-50 border-indigo-200/70" },
+];
+
+const marqueePhotos = [
+  { src: "/assets/gallery/1.jpg", label: "Campus Days" },
+  { src: "/assets/gallery/5.jpg", label: "Squad Smiles" },
+  { src: "/assets/gallery/7.jpg", label: "Golden Hour" },
+  { src: "/assets/gallery/10.jpg", label: "Candid Frame" },
+  { src: "/assets/gallery/12.jpg", label: "Together Forever" },
+  { src: "/assets/gallery/15.jpg", label: "Festive Vibes" },
+  { src: "/assets/gallery/18.jpg", label: "Pure Joy" },
+  { src: "/assets/gallery/22.jpg", label: "Unforgettable" },
+];
 
 function LandingPage() {
-  const [activeSection, setActiveSection] = useState("home");
-  const [imageLoaded, setImageLoaded] = useState(false);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      const sections = ["home", "about", "memories", "friends", "contact"];
-      const current = sections.find((section) => {
-        const element = document.getElementById(section);
-        if (element) {
-          const rect = element.getBoundingClientRect();
-          return rect.top <= 100 && rect.bottom >= 100;
-        }
-        return false;
-      });
-      if (current) setActiveSection(current);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // Fixed SVG string - using template literal
-  const svgPattern = encodeURIComponent(
-    `<svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg"><g fill="none" fill-rule="evenodd"><g fill="#fb923c" fill-opacity="0.05"><path d="M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z"/></g></g></svg>`
-  );
+  const [heroLoaded, setHeroLoaded] = useState(false);
+  const stats = getFriendStats();
+  const nextBirthday = getUpcomingBirthdays(friends, 1)[0];
 
   return (
-    <div className="font-sans text-gray-800 overflow-hidden">
-      {/* Floating Particles Background */}
-      <div className="fixed inset-0 -z-10">
-        {[...Array(20)].map((_, i) => (
-          <div
-            key={i}
-            className="absolute w-1 h-1 bg-orange-300 rounded-full animate-float"
-            style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-              animationDelay: `${Math.random() * 5}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Hero Section */}
+    <div className="bg-[#faf8f5] text-slate-900 overflow-x-hidden">
+      {/* HERO SECTION */}
       <section
         id="home"
-        className="relative min-h-screen flex items-center justify-center px-4 sm:px-6 lg:px-8 overflow-hidden"
+        className="relative bg-mesh-warm pt-10 pb-16 sm:pt-14 sm:pb-24 lg:pt-16 lg:pb-28 px-4 sm:px-6 lg:px-8 overflow-hidden"
       >
-        {/* Animated Background Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-br from-orange-50 via-white to-green-50 opacity-90" />
-        <div
-          className={`absolute inset-0 bg-[url("data:image/svg+xml,${svgPattern}")]`}
-        />
+        <div className="absolute inset-0 bg-dot-grid opacity-50 pointer-events-none" />
 
-        <div className="relative max-w-7xl w-full">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            {/* Text Content */}
-            <div className="text-center lg:text-left space-y-8">
-              <div className="inline-flex items-center space-x-2 bg-white/80 backdrop-blur-sm px-4 py-2 rounded-full shadow-sm mb-4">
+        <div className="relative max-w-7xl mx-auto">
+          <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-7 text-center lg:text-left space-y-6 sm:space-y-7">
+              <Motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5 }}
+                className="inline-flex items-center gap-2 bg-white/85 backdrop-blur-md border border-orange-200/80 px-4 py-1.5 rounded-full shadow-xs"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <Sparkles className="w-4 h-4 text-orange-500" />
-                <span className="text-sm font-medium text-gray-700">
-                  Since 2023
+                <span className="text-xs sm:text-sm font-semibold text-slate-700">
+                  Since September 2023 • MES IMCC Pune
                 </span>
-              </div>
+              </Motion.div>
 
-              <h1 className="text-5xl sm:text-6xl lg:text-7xl font-bold leading-tight">
+              <Motion.h1
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.08 }}
+                className="text-4xl sm:text-6xl lg:text-[4.25rem] font-extrabold leading-[1.08] tracking-tight text-slate-950"
+              >
                 Welcome to{" "}
                 <span className="relative inline-block">
-                  <span className="text-orange-500 relative z-10">IMCC</span>
-                  <span className="absolute bottom-2 left-0 w-full h-3 bg-orange-200/50 -z-0 rounded-lg" />
+                  <span className="bg-gradient-to-r from-orange-500 to-amber-500 bg-clip-text text-transparent">
+                    IMCC
+                  </span>
+                  <span className="absolute -bottom-1 left-0 w-full h-2.5 bg-orange-200/70 -z-10 rounded-full" />
                 </span>{" "}
-                <span className="text-green-600">Friends</span>
-              </h1>
+                <span className="bg-gradient-to-r from-emerald-600 to-teal-500 bg-clip-text text-transparent">
+                  Friends
+                </span>
+              </Motion.h1>
 
-              <p className="text-xl text-gray-600 max-w-2xl leading-relaxed">
-                A bond forged in classrooms, strengthened through celebrations,
-                and cherished as a family of learners and dreamers. Together we
-                grow, achieve, and create memories that last forever.
-              </p>
+              <Motion.p
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.16 }}
+                className="text-base sm:text-xl text-slate-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed"
+              >
+                A bond forged in classrooms, strengthened through celebrations, and cherished as a family of learners and dreamers. Together we grow, achieve, and create memories that last forever.
+              </Motion.p>
 
-              <div className="flex flex-col sm:flex-row gap-4 pt-4">
+              {/* CTA Buttons */}
+              <Motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.24 }}
+                className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-1"
+              >
                 <a
                   href="#memories"
-                  className="group inline-flex items-center justify-center px-8 py-4 text-lg font-semibold text-white bg-gradient-to-r from-orange-500 to-green-500 rounded-full shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300"
+                  className="w-full sm:w-auto group inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base font-semibold text-white bg-gradient-to-r from-orange-500 to-emerald-500 rounded-full shadow-lg shadow-orange-500/20 hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300"
                 >
-                  Explore Memories
-                  <ArrowRight className="ml-2 w-5 h-5 group-hover:translate-x-2 transition-transform" />
+                  <span>Explore Memories</span>
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </a>
                 <a
                   href="#friends"
-                  className="group inline-flex items-center justify-center px-8 py-4 text-lg font-semibold text-gray-700 bg-white border-2 border-gray-200 rounded-full shadow-sm hover:shadow-md hover:border-orange-300 transition-all duration-300"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base font-semibold text-slate-800 bg-white border border-slate-200/90 rounded-full shadow-xs hover:border-orange-300 hover:shadow-md transition-all duration-300"
                 >
-                  <Users className="mr-2 w-5 h-5" />
-                  Meet Friends
+                  <Users className="w-4 h-4 text-orange-500" />
+                  <span>Meet Friends</span>
                 </a>
-              </div>
+              </Motion.div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-4 pt-8">
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-orange-600">10+</div>
-                  <div className="text-sm text-gray-500">Friends</div>
+              {/* Live Avatar Stack + Stats */}
+              <Motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, delay: 0.32 }}
+                className="pt-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-6"
+              >
+                {/* Overlapping Avatars */}
+                <Link
+                  to="/friends"
+                  className="flex items-center gap-3 bg-white/85 backdrop-blur-sm border border-slate-200/80 px-4 py-2.5 rounded-2xl shadow-xs hover:shadow-md transition-all group"
+                >
+                  <div className="flex -space-x-2.5">
+                    {friends.slice(0, 5).map((f) => (
+                      <img
+                        key={f.slug}
+                        src={f.img}
+                        alt={f.title}
+                        onError={handleImageError()}
+                        className="w-8 h-8 rounded-full object-cover object-top ring-2 ring-white"
+                      />
+                    ))}
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+                      {stats.totalFriends} Squad Members
+                    </p>
+                    <p className="text-[11px] text-emerald-600 font-medium">
+                      {stats.onlineFriends} active online
+                    </p>
+                  </div>
+                </Link>
+
+                {/* Key Numbers */}
+                <div className="grid grid-cols-3 gap-5 sm:gap-7 text-center lg:text-left">
+                  <div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-orange-600">10+</div>
+                    <div className="text-xs font-medium text-slate-500">Friends</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600">20+</div>
+                    <div className="text-xs font-medium text-slate-500">Events</div>
+                  </div>
+                  <div>
+                    <div className="text-2xl sm:text-3xl font-extrabold text-sky-600">100+</div>
+                    <div className="text-xs font-medium text-slate-500">Memories</div>
+                  </div>
                 </div>
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-green-600">20+</div>
-                  <div className="text-sm text-gray-500">Events</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-3xl font-bold text-blue-600">100+</div>
-                  <div className="text-sm text-gray500">Memories</div>
-                </div>
-              </div>
+              </Motion.div>
             </div>
 
-            {/* Image */}
-            <div className="relative">
-              <div className="absolute -inset-4 bg-gradient-to-r from-orange-400 to-green-400 rounded-3xl opacity-20 blur-xl" />
-              <img
-                src="/assets/images/Home.jpg"
-                alt="IMCC Friends Group"
-                className={`relative rounded-3xl shadow-2xl transform transition-all duration-700 ${
-                  imageLoaded ? "scale-100 opacity-100" : "scale-95 opacity-0"
-                }`}
-                onLoad={() => setImageLoaded(true)}
-              />
+            {/* Right Framed Showcase Column */}
+            <Motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 18 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.7, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
+              className="lg:col-span-5 relative"
+            >
+              <div className="relative mx-auto max-w-lg lg:max-w-none">
+                <div className="absolute -inset-3 bg-gradient-to-tr from-orange-400/25 via-amber-300/20 to-emerald-400/25 rounded-[2rem] blur-2xl" />
 
-              <div className="absolute -top-6 -right-6 bg-white p-4 rounded-2xl shadow-xl">
-                <div className="flex items-center space-x-3">
-                  <div></div>
+                <div className="relative bg-white p-2.5 sm:p-3 rounded-[2rem] shadow-2xl border border-white/80">
+                  <div className="relative overflow-hidden rounded-[1.5rem] bg-slate-100">
+                    <img
+                      src="/assets/images/Home.jpg"
+                      alt="IMCC Friends Group"
+                      onLoad={() => setHeroLoaded(true)}
+                      onError={handleImageError("/assets/images/college.png")}
+                      className={`w-full aspect-[4/3] object-cover transition-all duration-700 ${
+                        heroLoaded ? "opacity-100 scale-100" : "opacity-0 scale-105"
+                      }`}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+                          MES IMCC • Kothrud
+                        </p>
+                        <p className="text-sm sm:text-base font-bold">
+                          Classmates Turned Family
+                        </p>
+                      </div>
+                      <Link
+                        to="/gallery"
+                        className="px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-xs font-semibold transition-colors"
+                      >
+                        87+ Photos →
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Floating Upcoming Birthday Card */}
+                {nextBirthday && (
+                  <Link
+                    to={`/friends/${nextBirthday.slug}`}
+                    className="hidden sm:flex items-center gap-3 absolute -bottom-5 -left-5 glass-panel px-4 py-3 rounded-2xl shadow-xl hover:-translate-y-1 transition-transform"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-orange-500 text-white flex items-center justify-center shrink-0">
+                      <Cake className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-orange-600">
+                        Next Birthday
+                      </p>
+                      <p className="text-sm font-bold text-slate-900">
+                        {nextBirthday.nickname || nextBirthday.title} • {nextBirthday.birthday}
+                      </p>
+                    </div>
+                  </Link>
+                )}
+
+                {/* Floating Rating Pill */}
+                <div className="hidden sm:flex items-center gap-2 absolute -top-4 -right-3 glass-panel px-3.5 py-2 rounded-full shadow-lg animate-float-slow">
+                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
+                  <span className="text-xs font-bold text-slate-800">
+                    Avg Vibe {stats.averageRating} ★
+                  </span>
                 </div>
               </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Scroll Indicator */}
-        <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 animate-bounce">
-          <div className="w-6 h-10 border-2 border-gray-400 rounded-full flex justify-center">
-            <div className="w-1 h-3 bg-gray-400 rounded-full mt-2" />
+            </Motion.div>
           </div>
         </div>
       </section>
 
-      {/* About Section */}
-      <section
-        id="about"
-        className="py-24 bg-gradient-to-b from-white to-gray-50 relative overflow-hidden"
-      >
-        <div className="absolute top-0 left-0 w-64 h-64 bg-orange-100 rounded-full -translate-x-32 -translate-y-32" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-green-100 rounded-full translate-x-48 translate-y-48" />
-
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center space-x-2 mb-4">
-              <div className="w-12 h-1 bg-gradient-to-r from-orange-500 to-green-500 rounded-full" />
-              <span className="text-sm font-semibold text-orange-600 uppercase tracking-wider">
-                Our Story
-              </span>
-              <div className="w-12 h-1 bg-gradient-to-r from-green-500 to-orange-500 rounded-full" />
-            </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-6">
-              We Are More Than Just{" "}
-              <span className="bg-gradient-to-r from-orange-500 to-green-500 bg-clip-text text-transparent">
-                Classmates
-              </span>
-            </h2>
-          </div>
-
-          <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 md:p-12 shadow-xl border border-gray-100">
-            <div className="grid md:grid-cols-3 gap-8 mb-12">
-              <div className="text-center p-6">
-                <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Calendar className="w-8 h-8 text-orange-600" />
-                </div>
-                <h3 className="text-xl font-bold mb-2">September 2023</h3>
-                <p className="text-gray-600">When strangers became family</p>
+      {/* POLAROID MEMORIES MARQUEE RIBBON */}
+      <div className="bg-white border-y border-slate-200/70 py-5 overflow-hidden">
+        <div className="flex w-max animate-marquee gap-4">
+          {[...marqueePhotos, ...marqueePhotos].map((item, idx) => (
+            <Link
+              key={idx}
+              to="/gallery"
+              className="group flex items-center gap-3 bg-[#faf8f5] hover:bg-orange-50/70 border border-slate-200/80 rounded-2xl p-2 pr-4 shadow-xs transition-colors shrink-0"
+            >
+              <img
+                src={item.src}
+                alt={item.label}
+                loading="lazy"
+                onError={handleImageError("/assets/images/Home.jpg")}
+                className="w-12 h-12 rounded-xl object-cover group-hover:scale-105 transition-transform"
+              />
+              <div>
+                <p className="text-xs font-bold text-slate-800">{item.label}</p>
+                <p className="text-[11px] text-slate-400">Open Vault →</p>
               </div>
+            </Link>
+          ))}
+        </div>
+      </div>
 
-              <div className="text-center p-6">
-                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <GraduationCap className="w-8 h-8 text-green-600" />
+      {/* STORY SECTION */}
+      <section id="about" className="py-16 sm:py-24 bg-white relative overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+              <div className="inline-flex items-center gap-3 mb-4">
+                <span className="h-px w-8 bg-gradient-to-r from-transparent to-orange-500" />
+                <span className="text-xs font-bold uppercase tracking-[0.2em] text-orange-600">
+                  Our Story
+                </span>
+                <span className="h-px w-8 bg-gradient-to-l from-transparent to-emerald-500" />
+              </div>
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900">
+                We Are More Than Just{" "}
+                <span className="bg-gradient-to-r from-orange-500 to-emerald-600 bg-clip-text text-transparent">
+                  Classmates
+                </span>
+              </h2>
+            </div>
+          </Reveal>
+
+          <Reveal delay={0.08}>
+            <div className="rounded-[2rem] bg-gradient-to-br from-[#faf8f5] via-white to-orange-50/40 p-6 sm:p-10 lg:p-12 border border-slate-200/70 shadow-xl">
+              <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+                {[
+                  {
+                    icon: Calendar,
+                    title: "September 2023",
+                    sub: "When strangers became family",
+                    color: "bg-orange-100 text-orange-600",
+                  },
+                  {
+                    icon: GraduationCap,
+                    title: "Learning Together",
+                    sub: "Growing as learners and dreamers",
+                    color: "bg-emerald-100 text-emerald-600",
+                  },
+                  {
+                    icon: Heart,
+                    title: "Forever Bond",
+                    sub: "Memories that last a lifetime",
+                    color: "bg-sky-100 text-sky-600",
+                  },
+                ].map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <StaggerItem key={pillar.title}>
+                      <div className="h-full bg-white rounded-2xl p-6 text-center border border-slate-100 shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-300">
+                        <div
+                          className={`w-14 h-14 ${pillar.color} rounded-2xl flex items-center justify-center mx-auto mb-4`}
+                        >
+                          <Icon className="w-7 h-7" />
+                        </div>
+                        <h3 className="text-lg font-bold text-slate-900 mb-1.5">
+                          {pillar.title}
+                        </h3>
+                        <p className="text-sm text-slate-600">{pillar.sub}</p>
+                      </div>
+                    </StaggerItem>
+                  );
+                })}
+              </StaggerGrid>
+
+              <blockquote className="font-editorial text-2xl sm:text-3xl lg:text-4xl text-center italic text-slate-800 leading-snug max-w-4xl mx-auto mb-8">
+                &ldquo;We came as strangers, we stay as family. From classroom benches to life&apos;s celebrations, our journey at IMCC has been nothing short of magical.&rdquo;
+              </blockquote>
+
+              <div className="flex flex-wrap items-center justify-center gap-4">
+                <Link
+                  to="/about"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 hover:bg-orange-600 text-white text-sm font-semibold transition-colors group"
+                >
+                  <span>Read our full story</span>
+                  <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </Link>
+                <Link
+                  to="/special"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-700 text-sm font-semibold transition-colors"
+                >
+                  <Sparkles className="w-4 h-4 text-orange-500" />
+                  <span>Village to Pune Journey</span>
+                </Link>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* GOLDEN MOMENTS SECTION */}
+      <section id="memories" className="py-16 sm:py-24 bg-[#faf8f5]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+              <div>
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-orange-600 mb-3">
+                  <Camera className="w-4 h-4" />
+                  <span>Cherished Moments</span>
                 </div>
-                <h3 className="text-xl font-bold mb-2">Learning Together</h3>
-                <p className="text-gray-600">
-                  Growing as learners and dreamers
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900">
+                  Relive Our <span className="text-emerald-600">Golden Moments</span>
+                </h2>
+                <p className="text-slate-600 text-base sm:text-lg mt-3 max-w-2xl">
+                  From stage performances to cultural celebrations, every memory is a story worth telling.
                 </p>
               </div>
 
-              <div className="text-center p-6">
-                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Heart className="w-8 h-8 text-blue-600" />
-                </div>
-                <h3 className="text-xl font-bold mb-2">Forever Bond</h3>
-                <p className="text-gray-600">Memories that last a lifetime</p>
-              </div>
-            </div>
-
-            <blockquote className="text-2xl md:text-3xl text-center italic text-gray-700 leading-relaxed mb-8">
-              "We came as strangers, we stay as family. From classroom benches
-              to life's celebrations, our journey at IMCC has been nothing short
-              of magical."
-            </blockquote>
-
-            <div className="text-center">
               <Link
-                to="/about"
-                className="inline-flex items-center text-orange-600 font-semibold hover:text-orange-700 group"
+                to="/memories"
+                className="self-start md:self-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-sm font-semibold text-slate-800 shadow-xs hover:shadow-md transition-all group"
               >
-                Read our full story
-                <ChevronRight className="ml-2 w-5 h-5 group-hover:translate-x-2 transition-transform" />
+                <span>All Albums</span>
+                <ArrowUpRight className="w-4 h-4 text-orange-500 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
               </Link>
             </div>
-          </div>
-        </div>
-      </section>
+          </Reveal>
 
-      {/* Features Section */}
-      <section
-        id="memories"
-        className="py-14 bg-gradient-to-b from-gray-50 to-white"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <div className="inline-flex items-center space-x-2 mb-4">
-              <Camera className="w-6 h-6 text-orange-500" />
-              <span className="text-sm font-semibold text-orange-600 uppercase tracking-wider">
-                Cherished Moments
-              </span>
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+            {featuredEvents.map((event) => (
+              <StaggerItem key={event.to}>
+                <Link
+                  to={event.to}
+                  className="group flex flex-col h-full bg-white rounded-3xl border border-slate-200/70 shadow-sm hover:shadow-2xl overflow-hidden transition-all duration-500 hover:-translate-y-1.5"
+                >
+                  <div className="relative h-60 overflow-hidden bg-slate-100">
+                    <img
+                      src={event.img}
+                      alt={event.title}
+                      onError={handleImageError("/assets/images/Home.jpg")}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                    <span
+                      className={`absolute bottom-4 left-4 px-3 py-1 ${event.tagColor} text-white text-xs font-semibold rounded-full shadow-md`}
+                    >
+                      {event.tag}
+                    </span>
+                  </div>
+                  <div className="p-6 flex flex-col flex-1">
+                    <h3 className={`text-xl font-bold text-slate-900 mb-2.5 transition-colors ${event.accent}`}>
+                      {event.title}
+                    </h3>
+                    <p className="text-sm text-slate-600 leading-relaxed flex-1">
+                      {event.text}
+                    </p>
+                    <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-slate-900 group-hover:text-orange-600 transition-colors">
+                      <span>View Gallery</span>
+                      <ArrowUpRight className="w-4 h-4" />
+                    </div>
+                  </div>
+                </Link>
+              </StaggerItem>
+            ))}
+          </StaggerGrid>
+
+          {/* Quick Celebration Pills */}
+          <Reveal delay={0.12}>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+              {quickHighlights.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-xs sm:text-sm font-semibold transition-all hover:scale-105 shadow-xs ${item.color}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
             </div>
-            <h2 className="text-4xl md:text-5xl font-bold mb-6">
-              Relive Our <span className="text-green-600">Golden Moments</span>
-            </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              From stage performances to cultural celebrations, every memory is
-              a story worth telling.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {/* Feature 1 */}
-            <Link to="/memories/indradhanu" className="group block">
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all duration-500 h-full">
-                <div className="relative overflow-hidden">
-                  <img
-                    src="/assets/images/indradhanu.jpg"
-                    alt="Indradhanu"
-                    className="w-full h-64 object-cover group-hover:scale-110 transition-transform duration-700"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <div className="absolute bottom-4 left-4">
-                    <span className="inline-block px-3 py-1 bg-orange-500 text-white text-sm font-semibold rounded-full">
-                      Dance & Music
-                    </span>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <h3 className="text-2xl font-bold mb-3 group-hover:text-orange-600 transition-colors">
-                    Indradhanu & Freshers
-                  </h3>
-                  <p className="text-gray-600 mb-4">
-                    Energetic stage dance performances that showcased our
-                    talents and celebrated our togetherness with creativity and
-                    joy.
-                  </p>
-                  <div className="flex items-center text-orange-600 font-semibold">
-                    View Gallery
-                    <ExternalLink className="ml-2 w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            {/* Feature 2 */}
-            <Link to="/memories/traditional" className="group block">
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all duration-500 h-full">
-                <div className="relative overflow-hidden">
-                  <img
-                    src="/assets/images/tradi.jpg"
-                    alt="Traditional Day"
-                    className="w-full h-64 object-cover group-hover:scale-110 transition-transform duration-700"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <div className="absolute bottom-4 left-4">
-                    <span className="inline-block px-3 py-1 bg-green-500 text-white text-sm font-semibold rounded-full">
-                      Cultural Day
-                    </span>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <h3 className="text-2xl font-bold mb-3 group-hover:text-green-600 transition-colors">
-                    Traditional Elegance
-                  </h3>
-                  <p className="text-gray-600 mb-4">
-                    Flowing sarees and crisp kurtas speaking the language of
-                    grace, elegance, and rich cultural heritage.
-                  </p>
-                  <div className="flex items-center text-green-600 font-semibold">
-                    View Gallery
-                    <ExternalLink className="ml-2 w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
-
-            {/* Feature 3 */}
-            <Link to="/memories/oracle" className="group block">
-              <div className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-2xl transform hover:-translate-y-2 transition-all duration-500 h-full">
-                <div className="relative overflow-hidden">
-                  <img
-                    src="/assets/images/oracle.jpg"
-                    alt="Oracle Yatra"
-                    className="w-full h-64 object-cover group-hover:scale-110 transition-transform duration-700"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <div className="absolute bottom-4 left-4">
-                    <span className="inline-block px-3 py-1 bg-blue-500 text-white text-sm font-semibold rounded-full">
-                      Tech Event
-                    </span>
-                  </div>
-                </div>
-                <div className="p-6">
-                  <h3 className="text-2xl font-bold mb-3 group-hover:text-blue-600 transition-colors">
-                    Oracle Yatra
-                  </h3>
-                  <p className="text-gray-600 mb-4">
-                    Conducted sessions and volunteered in managing food,
-                    hospitality, creating a wonderful learning experience for
-                    everyone.
-                  </p>
-                  <div className="flex items-center text-blue-600 font-semibold">
-                    View Gallery
-                    <ExternalLink className="ml-2 w-4 h-4" />
-                  </div>
-                </div>
-              </div>
-            </Link>
-          </div>
-
-          <div className="text-center mt-12">
-            <Link
-              to="/memories"
-              className="inline-flex items-center px-8 py-4 text-lg font-semibold text-gray-700 bg-white border-2 border-gray-200 rounded-full hover:border-orange-300 hover:shadow-lg transition-all duration-300 group"
-            >
-              <Camera className="mr-3 w-5 h-5" />
-              Explore All Memories
-              <ChevronRight className="ml-3 w-5 h-5 group-hover:translate-x-2 transition-transform" />
-            </Link>
-          </div>
+          </Reveal>
         </div>
       </section>
 
-      {/* Friends Component */}
+      {/* FRIENDS DIRECTORY SECTION */}
       <div id="friends">
         <Friends />
       </div>
 
-      {/* Contact Section */}
-      <section
-        id="contact"
-        className="py-12 sm:py-7 bg-gradient-to-br from-orange-50 to-green-50"
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          {/* Header */}
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-bold text-gray-800 mb-3">
-              Find Us At <span className="text-green-600">IMCC</span>
-            </h2>
-            <p className="text-gray-600">Visit our campus where it all began</p>
-          </div>
+      {/* INTERACTIVE SQUAD VIBE QUIZ */}
+      <SquadQuiz />
 
-          {/* Map & Image Container */}
-          <div className="grid md:grid-cols-2 gap-6">
-            {/* Map Section */}
-            <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-              <div className="p-4 bg-gradient-to-r from-orange-100 to-green-100">
-                <h3 className="text-xl font-bold text-gray-800">
-                  📍 Our Location
-                </h3>
+      {/* CAMPUS & LOCATION SECTION */}
+      <section id="contact" className="py-16 sm:py-24 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="text-center max-w-2xl mx-auto mb-12">
+              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 mb-3">
+                <MapPin className="w-4 h-4" />
+                <span>Our Campus</span>
               </div>
-              <div className="p-0">
-                {/* Google Maps Embed */}
-                <iframe
-                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3783.540769713384!2d73.81464987493693!3d18.50444938258595!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2bfbfebf71269%3A0x867cff78f72ea691!2sMES-IMCC%20College!5e0!3m2!1sen!2sin!4v1766250282820!5m2!1sen!2sin"
-                  width="100%"
-                  height="300"
-                  style={{ border: 0 }}
-                  allowFullScreen
-                  loading="lazy"
-                  referrerPolicy="no-referrer-when-downgrade"
-                  className="w-full"
-                  title="IMCC College Location"
-                />
-                <div className="p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div>
-                      <p className="text-gray-700 font-medium">
-                        MES IMCC College
-                      </p>
-                      <p className="text-gray-500 text-sm">
-                        Kothrud, Pune, Maharashtra
-                      </p>
-                    </div>
-                    <div className="text-3xl">📍</div>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-3">
+                Find Us At <span className="text-emerald-600">IMCC</span>
+              </h2>
+              <p className="text-slate-600">
+                Visit our campus in Kothrud, Pune — where it all began.
+              </p>
+            </div>
+          </Reveal>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
+            {/* Map Card */}
+            <Reveal>
+              <div className="h-full bg-[#faf8f5] rounded-3xl border border-slate-200/80 shadow-lg overflow-hidden flex flex-col">
+                <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center">
+                      <MapPin className="w-4 h-4" />
+                    </span>
+                    <h3 className="text-lg font-bold text-slate-900">Our Location</h3>
+                  </div>
+                  <span className="text-xs font-semibold text-slate-500">Kothrud, Pune</span>
+                </div>
+
+                <div className="relative flex-1 min-h-[280px]">
+                  <iframe
+                    src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3783.540769713384!2d73.81464987493693!3d18.50444938258595!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc2bfbfebf71269%3A0x867cff78f72ea691!2sMES-IMCC%20College!5e0!3m2!1sen!2sin!4v1766250282820!5m2!1sen!2sin"
+                    width="100%"
+                    height="300"
+                    style={{ border: 0 }}
+                    allowFullScreen
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                    className="w-full h-72 sm:h-80"
+                    title="IMCC College Location"
+                  />
+                </div>
+
+                <div className="p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+                  <div>
+                    <p className="font-bold text-slate-900">MES IMCC College</p>
+                    <p className="text-sm text-slate-500">Kothrud, Pune, Maharashtra</p>
                   </div>
                   <a
                     href="https://maps.google.com/?q=MES+IMCC+College+Kothrud+Pune"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="block w-full py-3 bg-gradient-to-r from-orange-500 to-green-500 text-white text-center rounded-lg font-medium hover:shadow-md transition-shadow"
+                    className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-orange-500 to-emerald-500 text-white rounded-full text-sm font-semibold shadow-sm hover:shadow-md transition-all"
                   >
-                    Open in Google Maps
+                    <span>Open in Maps</span>
+                    <ArrowUpRight className="w-4 h-4" />
                   </a>
                 </div>
               </div>
-            </div>
+            </Reveal>
 
-            {/* Image Section */}
-            <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-              <div className="p-4 bg-gradient-to-r from-orange-100 to-green-100">
-                <h3 className="text-xl font-bold text-gray-800">
-                  📸 Campus Memories
-                </h3>
-              </div>
-              <div className="relative">
-                <img
-                  src="/assets/images/college.png"
-                  alt="IMCC Campus"
-                  className="w-full h-64 object-cover"
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/60 to-transparent p-4">
-                  <p className="text-white font-medium">
-                    Where friendships were born and memories were made
-                  </p>
+            {/* Campus Photo Card */}
+            <Reveal delay={0.1}>
+              <div className="h-full bg-[#faf8f5] rounded-3xl border border-slate-200/80 shadow-lg overflow-hidden flex flex-col">
+                <div className="px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+                      <Camera className="w-4 h-4" />
+                    </span>
+                    <h3 className="text-lg font-bold text-slate-900">Campus Memories</h3>
+                  </div>
+                  <span className="text-xs font-semibold text-emerald-600">2023 – 2025</span>
                 </div>
-              </div>
-              <div className="p-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-gray-700 font-medium">
-                      IMCC College Campus
-                    </p>
-                    <p className="text-gray-500 text-sm">
-                      Since September 2023 to May 2025
+
+                <div className="relative flex-1 min-h-[280px] overflow-hidden bg-slate-100">
+                  <img
+                    src="/assets/images/college.png"
+                    alt="IMCC Campus"
+                    onError={handleImageError("/assets/images/Home.jpg")}
+                    className="w-full h-72 sm:h-80 object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent flex items-end p-6">
+                    <p className="text-white font-semibold text-base sm:text-lg">
+                      Where friendships were born and memories were made
                     </p>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
 
-          {/* Quick Contact Info */}
-          <div className="mt-8 text-center">
-            <p className="text-gray-600 mb-2">
-              Have questions or want to connect?
-            </p>
-            <a
-              href="mailto:siddharthmaurya455@gmail.com"
-              className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-orange-500 to-green-500 text-white rounded-full font-medium hover:shadow-lg transition-shadow"
-            >
-              <span className="mr-2">✉️</span>
-              Email Us
-            </a>
+                <div className="p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+                  <div>
+                    <p className="font-bold text-slate-900">IMCC College Campus</p>
+                    <p className="text-sm text-slate-500">Since September 2023 to May 2025</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() =>
+                        copyToClipboard("siddharthmaurya455@gmail.com", "Email copied!")
+                      }
+                      className="px-4 py-2.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      Copy Email
+                    </button>
+                    <Link
+                      to="/contact"
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-orange-600 text-white text-xs sm:text-sm font-semibold transition-colors"
+                    >
+                      <Mail className="w-4 h-4" />
+                      <span>Connect</span>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
-      {/* Footer */}
       <Footer />
-
-      {/* Add CSS Animations */}
-      <style jsx>{`
-        @keyframes float {
-          0%,
-          100% {
-            transform: translateY(0) rotate(0deg);
-          }
-          50% {
-            transform: translateY(-20px) rotate(180deg);
-          }
-        }
-        .animate-float {
-          animation: float 6s ease-in-out infinite;
-        }
-      `}</style>
     </div>
   );
 }
