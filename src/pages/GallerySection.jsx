@@ -1,8 +1,33 @@
-import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import Footer from "../components/Footer";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-// Images
+import { motion as Motion, AnimatePresence } from "framer-motion";
+import toast from "react-hot-toast";
+import {
+  ArrowLeft,
+  LayoutGrid,
+  Columns3,
+  Frame,
+  Shuffle,
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Download,
+  Camera,
+  Sparkles,
+  Heart,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import Footer from "../components/Footer";
+import { Reveal } from "../components/MotionPrimitives";
+import {
+  getGalleryFavorites,
+  toggleGalleryFavorite,
+  handleImageError,
+} from "../utils/helpers";
+
 import g1 from "/assets/gallery/1.jpg";
 import g2 from "/assets/gallery/2.jpg";
 import g3 from "/assets/gallery/3.jpg";
@@ -51,7 +76,6 @@ import g45 from "/assets/gallery/45.jpg";
 import g46 from "/assets/gallery/46.jpg";
 import g47 from "/assets/gallery/47.jpg";
 import g48 from "/assets/gallery/48.jpg";
-// import g49 from "/assets/gallery/49.jpg";
 import g50 from "/assets/gallery/50.jpg";
 import g51 from "/assets/gallery/51.jpg";
 import g52 from "/assets/gallery/52.jpg";
@@ -92,28 +116,15 @@ import g86 from "/assets/gallery/86.jpg";
 import g87 from "/assets/gallery/87.jpg";
 import g88 from "/assets/gallery/88.png";
 
-
-
-
-const GallerySection = () => {
-  const [selectedImage, setSelectedImage] = useState(null);
-  const [isMobile, setIsMobile] = useState(false);
-  const [loadedImages, setLoadedImages] = useState({});
-  const [touchStart, setTouchStart] = useState(null);
-
-  const galleryImages = [
+const initialGalleryImages = [
   { id: 1, src: g1, caption: "Memory 1" },
   { id: 5, src: g5, caption: "Memory 5" },
-   
- 
   { id: 3, src: g3, caption: "Memory 3" },
   { id: 4, src: g4, caption: "Memory 4" },
-  
-
   { id: 7, src: g7, caption: "Memory 7" },
   { id: 8, src: g8, caption: "Memory 8" },
   { id: 9, src: g9, caption: "Memory 9" },
-   { id: 6, src: g6, caption: "Memory 6" },
+  { id: 6, src: g6, caption: "Memory 6" },
   { id: 10, src: g10, caption: "Memory 10" },
   { id: 11, src: g11, caption: "Memory 11" },
   { id: 12, src: g12, caption: "Memory 12" },
@@ -121,7 +132,7 @@ const GallerySection = () => {
   { id: 14, src: g14, caption: "Memory 14" },
   { id: 15, src: g15, caption: "Memory 15" },
   { id: 16, src: g16, caption: "Memory 16" },
-   { id: 2, src: g2, caption: "Memory 2" },
+  { id: 2, src: g2, caption: "Memory 2" },
   { id: 17, src: g17, caption: "Memory 17" },
   { id: 18, src: g18, caption: "Memory 18" },
   { id: 19, src: g19, caption: "Memory 19" },
@@ -154,7 +165,6 @@ const GallerySection = () => {
   { id: 46, src: g46, caption: "Memory 46" },
   { id: 47, src: g47, caption: "Memory 47" },
   { id: 48, src: g48, caption: "Memory 48" },
-  // { id: 49, src: g49, caption: "Memory 49" },
   { id: 50, src: g50, caption: "Memory 50" },
   { id: 51, src: g51, caption: "Memory 51" },
   { id: 52, src: g52, caption: "Memory 52" },
@@ -196,223 +206,553 @@ const GallerySection = () => {
   { id: 88, src: g88, caption: "Memory 88" },
 ];
 
+const BATCH_SIZE = 18;
+const POLAROID_TILTS = ["-rotate-1", "rotate-1", "-rotate-2", "rotate-2", "rotate-0"];
 
+const GallerySection = () => {
+  const [images, setImages] = useState(initialGalleryImages);
+  const [favorites, setFavorites] = useState(() => getGalleryFavorites());
+  const [filterFavs, setFilterFavs] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+  const [viewMode, setViewMode] = useState("grid"); // 'grid' | 'masonry' | 'polaroid'
+  const [selectedIndex, setSelectedIndex] = useState(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [touchStartX, setTouchStartX] = useState(null);
+  const navigate = useNavigate();
 
-const navigate = useNavigate();
+  const activeList = useMemo(() => {
+    if (!filterFavs) return images;
+    return images.filter((img) => favorites.includes(img.id));
+  }, [images, favorites, filterFavs]);
 
-  /* ---------- Mobile Detection ---------- */
+  const visibleImages = filterFavs ? activeList : activeList.slice(0, visibleCount);
+
+  const goNext = useCallback(() => {
+    if (activeList.length === 0) return;
+    setZoomed(false);
+    setSelectedIndex((prev) => (prev + 1) % activeList.length);
+  }, [activeList.length]);
+
+  const goPrev = useCallback(() => {
+    if (activeList.length === 0) return;
+    setZoomed(false);
+    setSelectedIndex((prev) => (prev - 1 + activeList.length) % activeList.length);
+  }, [activeList.length]);
+
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener("resize", checkMobile);
-    return () => window.removeEventListener("resize", checkMobile);
-  }, []);
+    if (selectedIndex !== null && isPlaying && activeList.length > 0) {
+      const timer = setInterval(goNext, 2600);
+      return () => clearInterval(timer);
+    }
+  }, [selectedIndex, isPlaying, goNext, activeList.length]);
 
-  /* ---------- Preload Images ---------- */
-  useEffect(() => {
-    galleryImages.forEach((img) => {
-      const image = new Image();
-      image.src = img.src;
-      image.onload = () =>
-        setLoadedImages((p) => ({ ...p, [img.id]: true }));
-    });
-  }, []);
-
-  /* ---------- Keyboard Navigation ---------- */
   useEffect(() => {
     const handleKey = (e) => {
-      if (!selectedImage) return;
-      const index = galleryImages.findIndex(
-        (i) => i.id === selectedImage.id
-      );
-      if (e.key === "ArrowRight")
-        setSelectedImage(galleryImages[(index + 1) % galleryImages.length]);
-      if (e.key === "ArrowLeft")
-        setSelectedImage(
-          galleryImages[(index - 1 + galleryImages.length) % galleryImages.length]
-        );
-      if (e.key === "Escape") setSelectedImage(null);
+      if (selectedIndex === null) return;
+      if (e.key === "ArrowRight") goNext();
+      if (e.key === "ArrowLeft") goPrev();
+      if (e.key === "Escape") {
+        setSelectedIndex(null);
+        setIsPlaying(false);
+        setZoomed(false);
+      }
     };
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [selectedImage]);
+  }, [selectedIndex, goNext, goPrev]);
 
-  /* ---------- Touch Swipe ---------- */
-  const onTouchStart = (e) =>
-    setTouchStart(e.targetTouches[0].clientX);
+  const handleToggleFavorite = (e, id) => {
+    e.stopPropagation();
+    const updated = toggleGalleryFavorite(id);
+    setFavorites(updated);
+    const added = updated.includes(id);
+    toast.success(added ? "Saved to Favorite Memories ❤️" : "Removed from Favorites");
+  };
 
-  const onTouchEnd = (e) => {
-    if (!touchStart || !selectedImage) return;
-    const delta = touchStart - e.changedTouches[0].clientX;
-    const index = galleryImages.findIndex(
-      (i) => i.id === selectedImage.id
-    );
-    if (delta > 50)
-      setSelectedImage(galleryImages[(index + 1) % galleryImages.length]);
-    if (delta < -50)
-      setSelectedImage(
-        galleryImages[(index - 1 + galleryImages.length) % galleryImages.length]
-      );
-    setTouchStart(null);
+  const handleShuffle = () => {
+    const copy = [...images];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    setImages(copy);
+    toast.success("Memories shuffled!");
+  };
+
+  const handleDownload = (src, id) => {
+    const link = document.createElement("a");
+    link.href = src;
+    link.download = `imcc-memory-${id}.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
-      {/* Header */}
-      {/* Back Button + Title */}
-<div className="pt-10 px-4 max-w-7xl mx-auto flex items-center gap-4">
-
-  {/* Back Button */}
-  <button
-    onClick={() => navigate(-1)}
-    className="flex items-center gap-2 bg-white shadow-md px-4 py-2 rounded-full 
-               text-gray-700 font-medium hover:bg-gray-100 transition"
-  >
-    ← Back
-  </button>
-
-  {/* Title */}
-  <div className="flex-1 text-center mr-12">
-    <h1 className="text-4xl md:text-6xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-      Memory Gallery
-    </h1>
-    
-  </div>
-
-</div>
-
-
-      {/* Gallery */}
-      <div className="max-w-7xl mx-auto px-4 py-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        {galleryImages.map((img) => (
-          <div
-            key={img.id}
-            onClick={() => setSelectedImage(img)}
-            className="relative group cursor-pointer rounded-xl overflow-hidden shadow-lg bg-white"
+    <div className="min-h-screen bg-mesh-warm text-slate-900">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16">
+        {/* Top Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
+          <button
+            onClick={() => navigate(-1)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200 shadow-xs hover:border-orange-300 text-sm font-semibold text-slate-700 hover:text-orange-600 transition-colors cursor-pointer"
           >
-            {!loadedImages[img.id] && (
-              <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
-                <div className="h-8 w-8 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
-              </div>
-            )}
-            <img
-              src={img.src}
-              alt={img.caption}
-              className="w-full aspect-square object-cover group-hover:scale-110 transition duration-700"
-            />
-            <div className="absolute bottom-0 w-full bg-black/70 text-white text-sm p-2 text-center">
-              {img.caption}
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Filter All vs Favorites */}
+            <div className="inline-flex items-center bg-white border border-slate-200 rounded-full p-1 shadow-xs">
+              <button
+                onClick={() => {
+                  setFilterFavs(false);
+                  setSelectedIndex(null);
+                }}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  !filterFavs
+                    ? "bg-gradient-to-r from-orange-500 to-emerald-500 text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                All ({images.length})
+              </button>
+              <button
+                onClick={() => {
+                  setFilterFavs(true);
+                  setSelectedIndex(null);
+                }}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                  filterFavs
+                    ? "bg-rose-500 text-white"
+                    : "text-slate-600 hover:text-rose-600"
+                }`}
+              >
+                <Heart className={`w-3.5 h-3.5 ${filterFavs ? "fill-white" : ""}`} />
+                Saved ({favorites.length})
+              </button>
             </div>
-          </div>
-        ))}
-      </div>
 
-      {/* ---------- LIGHTBOX ---------- */}
-      {selectedImage && (
-        <div
-          className="fixed inset-0 bg-black/95 z-50 flex items-center justify-center p-4"
-          onClick={() => setSelectedImage(null)}
-          onTouchStart={onTouchStart}
-          onTouchEnd={onTouchEnd}
-        >
-           {/* CLOSE BUTTON */}
-    <button
-      onClick={() => setSelectedImage(null)}
-      className="absolute top-6 right-6 px-6 py-2 bg-pink-600 text-white font-semibold 
-                 rounded-lg shadow hover:bg-pink-700 transition"
-    >
-      ✖
-    </button>
-          <div
-            className="max-w-5xl w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Image */}
-            <img
-              src={selectedImage.src}
-              alt={selectedImage.caption}
-              className="w-full max-h-[65vh] sm:max-h-[70vh] md:max-h-[80vh] object-contain rounded-lg"
-            />
+            {/* Layout Mode Switcher */}
+            <div className="inline-flex items-center bg-white border border-slate-200 rounded-full p-1 shadow-xs">
+              {[
+                { id: "grid", label: "Grid", icon: LayoutGrid },
+                { id: "masonry", label: "Masonry", icon: Columns3 },
+                { id: "polaroid", label: "Polaroid", icon: Frame },
+              ].map((m) => {
+                const Icon = m.icon;
+                const active = viewMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => setViewMode(m.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-slate-900 text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
-            {/* Caption */}
-            <p className="text-white text-center mt-4 text-lg">
-              {selectedImage.caption}
-            </p>
+            <button
+              onClick={handleShuffle}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-xs sm:text-sm font-semibold text-slate-700 shadow-xs cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5 text-orange-500" />
+              <span className="hidden sm:inline">Shuffle</span>
+            </button>
 
-            {/* Desktop Arrows */}
-            {!isMobile && (
-              <>
-                <button
-                  onClick={() => {
-                    const i = galleryImages.findIndex(
-                      (x) => x.id === selectedImage.id
-                    );
-                    setSelectedImage(
-                      galleryImages[
-                        (i - 1 + galleryImages.length) %
-                          galleryImages.length
-                      ]
-                    );
-                  }}
-                  className="absolute left-6 top-1/2 text-white text-3xl"
-                >
-                  ‹
-                </button>
-
-                <button
-                  onClick={() => {
-                    const i = galleryImages.findIndex(
-                      (x) => x.id === selectedImage.id
-                    );
-                    setSelectedImage(
-                      galleryImages[(i + 1) % galleryImages.length]
-                    );
-                  }}
-                  className="absolute right-6 top-1/2 text-white text-3xl"
-                >
-                  ›
-                </button>
-              </>
-            )}
-
-            {/* Mobile Bottom Buttons */}
-            {isMobile && (
-              <div className="flex gap-4 mt-6">
-                <button
-                  onClick={() => {
-                    const i = galleryImages.findIndex(
-                      (x) => x.id === selectedImage.id
-                    );
-                    setSelectedImage(
-                      galleryImages[
-                        (i - 1 + galleryImages.length) %
-                          galleryImages.length
-                      ]
-                    );
-                  }}
-                  className="flex-1 py-3 bg-white rounded-full font-semibold"
-                >
-                  ⬅ Previous
-                </button>
-
-                <button
-                  onClick={() => {
-                    const i = galleryImages.findIndex(
-                      (x) => x.id === selectedImage.id
-                    );
-                    setSelectedImage(
-                      galleryImages[(i + 1) % galleryImages.length]
-                    );
-                  }}
-                  className="flex-1 py-3 bg-white rounded-full font-semibold"
-                >
-                  Next ➡
-                </button>
-              </div>
-            )}
+            <button
+              onClick={() => {
+                if (activeList.length > 0) {
+                  setSelectedIndex(0);
+                  setIsPlaying(true);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-orange-500 to-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-md hover:shadow-lg cursor-pointer"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              <span>Slideshow</span>
+            </button>
           </div>
         </div>
-      )}
+
+        {/* Title */}
+        <Reveal>
+          <div className="text-center max-w-3xl mx-auto mb-10">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 border border-orange-200/80 text-xs font-bold uppercase tracking-wider text-orange-600 mb-4">
+              <Camera className="w-4 h-4" />
+              <span>{images.length} Candid Moments</span>
+            </div>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-900 mb-3">
+              Memory{" "}
+              <span className="bg-gradient-to-r from-orange-500 to-emerald-600 bg-clip-text text-transparent">
+                Gallery
+              </span>
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600">
+              Showing {visibleImages.length} of {activeList.length} timeless IMCC frames. Tap the heart to bookmark your favorite moments.
+            </p>
+          </div>
+        </Reveal>
+
+        {/* Empty Favorites State */}
+        {visibleImages.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center shadow-sm max-w-lg mx-auto">
+            <Heart className="w-12 h-12 text-rose-300 mx-auto mb-3" />
+            <h3 className="text-lg font-bold text-slate-900 mb-1">
+              No Saved Favorites Yet
+            </h3>
+            <p className="text-sm text-slate-500 mb-5">
+              Tap the heart icon on any memory photo to build your personal favorites collection.
+            </p>
+            <button
+              onClick={() => setFilterFavs(false)}
+              className="px-6 py-2.5 rounded-full bg-slate-900 text-white text-sm font-semibold cursor-pointer"
+            >
+              Browse All {images.length} Photos
+            </button>
+          </div>
+        ) : viewMode === "grid" ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+            {visibleImages.map((img, index) => {
+              const fav = favorites.includes(img.id);
+              return (
+                <Motion.div
+                  key={img.id}
+                  initial={{ opacity: 0, y: 14 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.05 }}
+                  transition={{ duration: 0.3 }}
+                  onClick={() => setSelectedIndex(index)}
+                  className="group relative aspect-square rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-slate-200/70 shadow-sm hover:shadow-2xl cursor-pointer transition-all duration-300 hover:-translate-y-1"
+                >
+                  <img
+                    src={img.src}
+                    alt={img.caption}
+                    loading="lazy"
+                    onError={handleImageError()}
+                    className="w-full h-full object-cover group-hover:scale-108 transition-transform duration-700"
+                  />
+                  <button
+                    onClick={(e) => handleToggleFavorite(e, img.id)}
+                    aria-label="Toggle favorite"
+                    className={`absolute top-3 right-3 w-8 h-8 rounded-full backdrop-blur-md flex items-center justify-center transition-all cursor-pointer ${
+                      fav
+                        ? "bg-rose-500 text-white scale-105"
+                        : "bg-black/35 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-rose-500"
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${fav ? "fill-white" : ""}`} />
+                  </button>
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <p className="text-white text-xs sm:text-sm font-semibold">
+                      {img.caption}
+                    </p>
+                  </div>
+                </Motion.div>
+              );
+            })}
+          </div>
+        ) : viewMode === "masonry" ? (
+          <div className="columns-2 sm:columns-3 lg:columns-4 gap-4 space-y-4">
+            {visibleImages.map((img, index) => {
+              const fav = favorites.includes(img.id);
+              return (
+                <Motion.div
+                  key={img.id}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.05 }}
+                  transition={{ duration: 0.3 }}
+                  onClick={() => setSelectedIndex(index)}
+                  className="break-inside-avoid group relative rounded-2xl sm:rounded-3xl overflow-hidden bg-white border border-slate-200/70 shadow-sm hover:shadow-xl cursor-pointer"
+                >
+                  <img
+                    src={img.src}
+                    alt={img.caption}
+                    loading="lazy"
+                    onError={handleImageError()}
+                    className="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                  <button
+                    onClick={(e) => handleToggleFavorite(e, img.id)}
+                    aria-label="Toggle favorite"
+                    className={`absolute top-3 right-3 w-8 h-8 rounded-full backdrop-blur-md flex items-center justify-center transition-all cursor-pointer ${
+                      fav
+                        ? "bg-rose-500 text-white"
+                        : "bg-black/35 text-white opacity-90 sm:opacity-0 sm:group-hover:opacity-100"
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${fav ? "fill-white" : ""}`} />
+                  </button>
+                  <div className="p-2.5 text-xs font-semibold text-slate-700 bg-white flex items-center justify-between">
+                    <span>{img.caption}</span>
+                    <Sparkles className="w-3.5 h-3.5 text-orange-500" />
+                  </div>
+                </Motion.div>
+              );
+            })}
+          </div>
+        ) : (
+          /* Polaroid Frame View */
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 sm:gap-7 py-2">
+            {visibleImages.map((img, index) => {
+              const fav = favorites.includes(img.id);
+              const tilt = POLAROID_TILTS[index % POLAROID_TILTS.length];
+              return (
+                <Motion.div
+                  key={img.id}
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.05 }}
+                  transition={{ duration: 0.3 }}
+                  onClick={() => setSelectedIndex(index)}
+                  className={`group bg-white p-3 pb-5 rounded-xl shadow-lg hover:shadow-2xl border border-slate-200/80 cursor-pointer transition-all duration-300 ${tilt} hover:rotate-0 hover:-translate-y-1.5`}
+                >
+                  <div className="relative aspect-[4/4] overflow-hidden rounded-md bg-slate-100 mb-3">
+                    <img
+                      src={img.src}
+                      alt={img.caption}
+                      loading="lazy"
+                      onError={handleImageError()}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                    />
+                    <button
+                      onClick={(e) => handleToggleFavorite(e, img.id)}
+                      aria-label="Toggle favorite"
+                      className={`absolute top-2.5 right-2.5 w-8 h-8 rounded-full backdrop-blur-md flex items-center justify-center transition-all cursor-pointer ${
+                        fav
+                          ? "bg-rose-500 text-white"
+                          : "bg-black/35 text-white hover:bg-rose-500"
+                      }`}
+                    >
+                      <Heart className={`w-4 h-4 ${fav ? "fill-white" : ""}`} />
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between px-1">
+                    <p className="font-editorial text-xl font-semibold italic text-slate-800">
+                      {img.caption}
+                    </p>
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      IMCC #{img.id}
+                    </span>
+                  </div>
+                </Motion.div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Load More / Show All */}
+        {!filterFavs && visibleCount < activeList.length && (
+          <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
+            <button
+              onClick={() =>
+                setVisibleCount((c) => Math.min(c + BATCH_SIZE, activeList.length))
+              }
+              className="px-7 py-3 rounded-full bg-slate-900 hover:bg-orange-600 text-white text-sm font-semibold shadow-md transition-colors cursor-pointer"
+            >
+              Load More Memories ({activeList.length - visibleCount} left)
+            </button>
+            <button
+              onClick={() => setVisibleCount(activeList.length)}
+              className="px-6 py-3 rounded-full bg-white border border-slate-200 hover:border-orange-300 text-slate-800 text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+            >
+              Show All {activeList.length}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Filmstrip Lightbox */}
+      <AnimatePresence>
+        {selectedIndex !== null && activeList[selectedIndex] && (
+          <Motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-950/95 backdrop-blur-md z-[80] flex flex-col justify-between p-4"
+            onClick={() => {
+              setSelectedIndex(null);
+              setIsPlaying(false);
+              setZoomed(false);
+            }}
+            onTouchStart={(e) => setTouchStartX(e.targetTouches[0].clientX)}
+            onTouchEnd={(e) => {
+              if (touchStartX === null) return;
+              const delta = touchStartX - e.changedTouches[0].clientX;
+              if (delta > 50) goNext();
+              if (delta < -50) goPrev();
+              setTouchStartX(null);
+            }}
+          >
+            {/* Top Lightbox Controls */}
+            <div
+              className="flex items-center justify-between max-w-6xl w-full mx-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="text-white/85 text-xs sm:text-sm font-semibold">
+                {activeList[selectedIndex].caption} • {selectedIndex + 1} / {activeList.length}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={(e) =>
+                    handleToggleFavorite(e, activeList[selectedIndex].id)
+                  }
+                  aria-label="Favorite photo"
+                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    favorites.includes(activeList[selectedIndex].id)
+                      ? "bg-rose-500 text-white"
+                      : "bg-white/15 hover:bg-white/25 text-white"
+                  }`}
+                >
+                  <Heart
+                    className={`w-4 h-4 ${
+                      favorites.includes(activeList[selectedIndex].id)
+                        ? "fill-white"
+                        : ""
+                    }`}
+                  />
+                </button>
+                <button
+                  onClick={() => setZoomed((z) => !z)}
+                  aria-label="Toggle zoom"
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                >
+                  {zoomed ? (
+                    <ZoomOut className="w-4 h-4" />
+                  ) : (
+                    <ZoomIn className="w-4 h-4" />
+                  )}
+                </button>
+                <button
+                  onClick={() => setIsPlaying((p) => !p)}
+                  aria-label="Toggle slideshow"
+                  className="inline-flex items-center gap-1 px-3.5 h-9 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {isPlaying ? (
+                    <Pause className="w-3.5 h-3.5" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span className="hidden sm:inline">
+                    {isPlaying ? "Pause" : "Auto"}
+                  </span>
+                </button>
+                <button
+                  onClick={() =>
+                    handleDownload(
+                      activeList[selectedIndex].src,
+                      activeList[selectedIndex].id
+                    )
+                  }
+                  aria-label="Download photo"
+                  className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectedIndex(null);
+                    setIsPlaying(false);
+                    setZoomed(false);
+                  }}
+                  aria-label="Close lightbox"
+                  className="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Center Image */}
+            <div
+              className="relative flex-1 flex items-center justify-center max-w-6xl w-full mx-auto overflow-hidden my-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={goPrev}
+                aria-label="Previous photo"
+                className="hidden sm:flex absolute left-2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+
+              <Motion.img
+                key={activeList[selectedIndex].id}
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: zoomed ? 1.45 : 1 }}
+                transition={{ duration: 0.22 }}
+                onClick={() => setZoomed((z) => !z)}
+                src={activeList[selectedIndex].src}
+                alt={activeList[selectedIndex].caption}
+                className="max-h-[64vh] w-auto max-w-full rounded-2xl object-contain shadow-2xl cursor-zoom-in"
+              />
+
+              <button
+                onClick={goNext}
+                aria-label="Next photo"
+                className="hidden sm:flex absolute right-2 z-10 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </div>
+
+            {/* Bottom Filmstrip */}
+            <div
+              className="max-w-4xl w-full mx-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex sm:hidden gap-3 mb-3">
+                <button
+                  onClick={goPrev}
+                  className="flex-1 py-2 rounded-full bg-white/15 text-white text-xs font-semibold"
+                >
+                  ← Prev
+                </button>
+                <button
+                  onClick={goNext}
+                  className="flex-1 py-2 rounded-full bg-white/15 text-white text-xs font-semibold"
+                >
+                  Next →
+                </button>
+              </div>
+
+              <div className="flex gap-2 overflow-x-auto scrollbar-hide py-1 px-1">
+                {activeList.map((thumb, idx) => (
+                  <button
+                    key={thumb.id}
+                    onClick={() => {
+                      setZoomed(false);
+                      setSelectedIndex(idx);
+                    }}
+                    className={`w-12 h-12 sm:w-14 sm:h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                      idx === selectedIndex
+                        ? "border-orange-500 scale-108"
+                        : "border-transparent opacity-55 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={thumb.src}
+                      alt={thumb.caption}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Motion.div>
+        )}
+      </AnimatePresence>
 
       <Footer />
     </div>

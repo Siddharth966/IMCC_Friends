@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useNavigate } from 'react-router-dom';
 
-const BackButton = ({ to = "/", showText = false }) => {
+const BackButton = ({ showText = false }) => {
   const navigate = useNavigate();
   const isMobile = window.innerWidth < 768;
 

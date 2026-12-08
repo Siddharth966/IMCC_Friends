@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { friends } from '../config/constants';
+import React, { useState, useEffect } from "react";
+import { useParams, Link, useNavigate } from "react-router-dom";
+import { motion as Motion, AnimatePresence } from "framer-motion";
+import toast from "react-hot-toast";
 import {
   ArrowLeft,
   Mail,
@@ -14,99 +15,123 @@ import {
   Camera,
   Share2,
   MessageCircle,
-  Facebook,
-  Twitter,
-  Linkedin,
   ExternalLink,
   Award,
-  Coffee,
-  Music,
-  Camera as CameraIcon,
-  Volleyball,
-  Code,
   Sparkles,
   X,
   ChevronLeft,
   ChevronRight,
   Download,
   Maximize2,
-  Video,
-  Image as ImageIcon,
-  ThumbsUp,
-  MessageSquare,
-  MoreVertical,
-  Home,
-  Clock,
-  Globe,
-  PhoneCall,
-  UserCheck,
-  MailCheck
-} from 'lucide-react';
+  Copy,
+  Send,
+  Cake,
+} from "lucide-react";
+import { friends } from "../config/constants";
+import Footer from "./Footer";
+import {
+  copyToClipboard,
+  getDaysUntilBirthday,
+  getStoredLikes,
+  toggleStoredLike,
+  getStoredMessages,
+  addStoredMessage,
+  handleImageError,
+} from "../utils/helpers";
+
+const memoryEvents = [
+  {
+    title: "Indradhanu & Freshers",
+    to: "/memories/indradhanu",
+    desc: "Stage performances, rehearsals, and unforgettable freshers energy.",
+    badge: "7 Media Items",
+  },
+  {
+    title: "Traditional Day",
+    to: "/memories/traditional",
+    desc: "Sarees, kurtas, group portraits, and pure cultural elegance.",
+    badge: "9 Media Items",
+  },
+  {
+    title: "Oracle Yatra",
+    to: "/memories/oracle",
+    desc: "Volunteering, tech sessions, and hospitality teamwork together.",
+    badge: "7 Photos",
+  },
+  {
+    title: "Celebrations & Trips",
+    to: "/celebration",
+    desc: "Birthdays, Sinhagad trek, and peaceful temple visits.",
+    badge: "3 Albums",
+  },
+];
 
 const FriendDetail = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('about');
-  const [selectedImage, setSelectedImage] = useState(null);
+
+  const currentIndex = friends.findIndex((f) => f.slug === slug);
+  const friend = currentIndex >= 0 ? friends[currentIndex] : null;
+  const prevFriend =
+    currentIndex >= 0
+      ? friends[(currentIndex - 1 + friends.length) % friends.length]
+      : null;
+  const nextFriend =
+    currentIndex >= 0 ? friends[(currentIndex + 1) % friends.length] : null;
+
+  const [activeTab, setActiveTab] = useState("about");
+  const [lightboxIndex, setLightboxIndex] = useState(null);
+  const [touchStartX, setTouchStartX] = useState(null);
   const [isLiked, setIsLiked] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [message, setMessage] = useState('');
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [showScrollTop, setShowScrollTop] = useState(false);
-  const imageContainerRef = useRef(null);
 
-  const friend = friends.find(f => f.slug === slug);
+  // Guestbook state
+  const [senderName, setSenderName] = useState("");
+  const [mood, setMood] = useState("❤️");
+  const [messageText, setMessageText] = useState("");
+  const [wallMessages, setWallMessages] = useState([]);
 
-  // Scroll to top on component mount
   useEffect(() => {
     window.scrollTo(0, 0);
-    setIsLoading(false);
-    
-    // Add scroll listener for scroll-to-top button
-    const handleScroll = () => {
-      setShowScrollTop(window.scrollY > 300);
-    };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    setActiveTab("about");
+    setLightboxIndex(null);
+    if (slug) {
+      const likes = getStoredLikes();
+      setIsLiked(Boolean(likes[slug]));
+      setWallMessages(getStoredMessages(slug));
+    }
+  }, [slug]);
 
-  // Keyboard navigation for gallery
+  const galleryItems = friend?.gallery || [];
+
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (selectedImage && friend.gallery) {
-        if (e.key === 'ArrowRight') {
-          handleNextImage();
-        } else if (e.key === 'ArrowLeft') {
-          handlePrevImage();
-        } else if (e.key === 'Escape') {
-          setSelectedImage(null);
-        }
-      }
+    if (lightboxIndex === null) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setLightboxIndex(null);
+      if (e.key === "ArrowRight")
+        setLightboxIndex((i) => (i + 1) % galleryItems.length);
+      if (e.key === "ArrowLeft")
+        setLightboxIndex((i) => (i - 1 + galleryItems.length) % galleryItems.length);
     };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedImage, currentImageIndex]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxIndex, galleryItems.length]);
 
   if (!friend) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50 to-green-50 flex items-center justify-center px-4 animate-fadeIn">
-        <div className="text-center max-w-md">
-          <div className="mb-6 animate-bounce">
-            <Users className="w-24 h-24 text-gray-300 mx-auto" />
-          </div>
-          <h1 className="text-3xl md:text-4xl font-bold text-gray-800 mb-4 animate-slideUp">
+      <div className="min-h-screen bg-mesh-warm flex items-center justify-center px-4">
+        <div className="text-center max-w-md bg-white p-8 rounded-3xl shadow-xl border border-slate-200/70">
+          <Users className="w-16 h-16 text-slate-300 mx-auto mb-4" />
+          <h1 className="text-2xl font-extrabold text-slate-900 mb-2">
             Friend Not Found
           </h1>
-          <p className="text-gray-600 mb-8 animate-slideUp animation-delay-100">
-            The friend you're looking for doesn't exist or has been removed.
+          <p className="text-slate-600 text-sm mb-6">
+            The friend profile you&apos;re looking for doesn&apos;t exist.
           </p>
           <Link
-            to="/"
-            className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-orange-500 to-green-500 text-white rounded-full font-semibold hover:shadow-lg transition-all duration-300 transform hover:-translate-y-1 animate-slideUp animation-delay-200"
+            to="/friends"
+            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-orange-500 to-emerald-500 text-white rounded-full text-sm font-semibold shadow-md"
           >
-            <ArrowLeft className="mr-2 w-5 h-5" />
+            <ArrowLeft className="w-4 h-4" />
             Back to Friends
           </Link>
         </div>
@@ -114,280 +139,219 @@ const FriendDetail = () => {
     );
   }
 
-  const handleShare = () => {
+  const daysUntilBday = getDaysUntilBirthday(friend.birthday);
+
+  const handleShare = async () => {
     if (navigator.share) {
-      navigator.share({
-        title: `Check out ${friend.title}'s profile`,
-        text: friend.description,
-        url: window.location.href,
-      });
-    } else {
-      navigator.clipboard.writeText(window.location.href);
-      // Show toast notification
-      alert('Link copied to clipboard!');
+      try {
+        await navigator.share({
+          title: `${friend.title} • IMCC Friends`,
+          text: friend.description,
+          url: window.location.href,
+        });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
     }
+    copyToClipboard(window.location.href, "Profile link copied!");
   };
 
-  const handleLike = () => {
-    setIsLiked(!isLiked);
-    // Add animation effect
-    const likeBtn = document.getElementById('like-btn');
-    if (likeBtn) {
-      likeBtn.classList.add('animate-ping');
-      setTimeout(() => {
-        likeBtn.classList.remove('animate-ping');
-      }, 300);
-    }
-  };
-
-  const handleImageClick = (img, index) => {
-    setSelectedImage(img);
-    setCurrentImageIndex(index);
-    setIsModalOpen(true);
-  };
-
-  const handleNextImage = () => {
-    if (friend.gallery) {
-      const nextIndex = (currentImageIndex + 1) % friend.gallery.length;
-      setCurrentImageIndex(nextIndex);
-      setSelectedImage(friend.gallery[nextIndex]);
-    }
-  };
-
-  const handlePrevImage = () => {
-    if (friend.gallery) {
-      const prevIndex = currentImageIndex === 0 ? friend.gallery.length - 1 : currentImageIndex - 1;
-      setCurrentImageIndex(prevIndex);
-      setSelectedImage(friend.gallery[prevIndex]);
-    }
-  };
-
-  const handleDownload = () => {
-    if (selectedImage) {
-      const link = document.createElement('a');
-      link.href = selectedImage;
-      link.download = `${friend.slug}-image-${currentImageIndex + 1}.jpg`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-  };
-
-  const handleSendMessage = () => {
-    if (message.trim()) {
-      alert(`Message sent to ${friend.title}: ${message}`);
-      setMessage('');
-    }
-  };
-
-  const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleTabClick = (tab) => {
-    setActiveTab(tab);
-    // Smooth scroll to tab content on mobile
-    if (window.innerWidth < 768) {
-      setTimeout(() => {
-        const tabContent = document.getElementById('tab-content');
-        if (tabContent) {
-          tabContent.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 100);
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 to-green-50">
-        <div className="text-center">
-          <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600 animate-pulse">Loading {friend?.title}'s profile...</p>
-        </div>
-      </div>
+  const handleToggleLike = () => {
+    const nextState = toggleStoredLike(friend.slug);
+    setIsLiked(nextState);
+    toast.success(
+      nextState
+        ? `Sent appreciation to ${friend.nickname || friend.title}! ❤️`
+        : "Removed appreciation"
     );
-  }
+  };
+
+  const handleDownload = (src) => {
+    const link = document.createElement("a");
+    link.href = src;
+    link.download = `${friend.slug}-memory.jpg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.success("Downloading photo...");
+  };
+
+  const handlePostMessage = (e) => {
+    e.preventDefault();
+    if (!messageText.trim()) return;
+    const entry = {
+      id: Date.now(),
+      author: senderName.trim() || "IMCC Friend",
+      mood,
+      text: messageText.trim(),
+      createdAt: "Just now",
+    };
+    const updated = addStoredMessage(friend.slug, entry);
+    setWallMessages(updated);
+    setMessageText("");
+    toast.success(`Note posted for ${friend.nickname || friend.title}!`);
+  };
+
+  const totalMessageCount = (friend.messages || 0) + wallMessages.length;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 via-amber-50 to-green-50 overflow-hidden">
-      {/* Scroll to Top Button */}
-      {showScrollTop && (
-        <button
-          onClick={scrollToTop}
-          className="fixed bottom-6 right-6 z-50 w-12 h-12 bg-gradient-to-r from-orange-500 to-green-500 text-white rounded-full shadow-2xl flex items-center justify-center hover:shadow-3xl transform hover:-translate-y-1 transition-all duration-300 animate-bounce-slow"
-        >
-          <ChevronLeft className="w-6 h-6 transform rotate-90" />
-        </button>
-      )}
-
-      {/* Floating Back Button */}
-      <div className="fixed top-20 left-0 z-20">
+    <div className="min-h-screen bg-mesh-warm text-slate-900">
+      {/* Top Action Bar */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-3 flex items-center justify-between gap-3">
         <button
           onClick={() => navigate(-1)}
-          className="group flex items-center space-x-2 bg-white/90 backdrop-blur-sm px-4 py-3 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 hover:bg-white transform hover:-translate-x-1"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/80 shadow-xs hover:border-orange-300 text-sm font-semibold text-slate-700 hover:text-orange-600 transition-all cursor-pointer"
         >
-          <ArrowLeft className="w-5 h-5 text-green-600 group-hover:text-green-700 transition-colors group-hover:animate-bounceX" />
-          <span className="font-semibold text-green-700 group-hover:text-green-800 hidden sm:block">
-            Back
-          </span>
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back</span>
         </button>
-      </div>
 
-      {/* Mobile Quick Actions */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 sm:hidden bg-white/90 backdrop-blur-sm border-t border-gray-200">
-        <div className="flex justify-around items-center p-3">
-          <button
-            onClick={() => handleTabClick('about')}
-            className={`flex flex-col items-center p-2 rounded-lg transition-all duration-200 ${
-              activeTab === 'about' ? 'text-orange-600' : 'text-gray-500'
-            }`}
-          >
-            <Users className="w-5 h-5 mb-1" />
-            <span className="text-xs font-medium">About</span>
-          </button>
-          <button
-            onClick={() => handleTabClick('gallery')}
-            className={`flex flex-col items-center p-2 rounded-lg transition-all duration-200 ${
-              activeTab === 'gallery' ? 'text-orange-600' : 'text-gray-500'
-            }`}
-          >
-            <Camera className="w-5 h-5 mb-1" />
-            <span className="text-xs font-medium">Gallery</span>
-          </button>
-          <button
-            onClick={handleShare}
-            className="flex flex-col items-center p-2 rounded-lg text-gray-500 hover:text-green-600 transition-colors"
-          >
-            <Share2 className="w-5 h-5 mb-1" />
-            <span className="text-xs font-medium">Share</span>
-          </button>
-          <button
-            onClick={handleLike}
-            className="flex flex-col items-center p-2 rounded-lg text-gray-500 hover:text-red-500 transition-colors"
-          >
-            <Heart className={`w-5 h-5 mb-1 ${isLiked ? 'fill-red-500 text-red-500 animate-heartBeat' : ''}`} />
-            <span className="text-xs font-medium">Like</span>
-          </button>
+        {/* Prev / Next Friend Switcher */}
+        <div className="flex items-center gap-2">
+          {prevFriend && (
+            <Link
+              to={`/friends/${prevFriend.slug}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs sm:text-sm font-semibold text-slate-700 hover:text-orange-600 shadow-xs transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span className="hidden sm:inline">{prevFriend.nickname || prevFriend.title}</span>
+              <span className="sm:hidden">Prev</span>
+            </Link>
+          )}
+          {nextFriend && (
+            <Link
+              to={`/friends/${nextFriend.slug}`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-slate-200/80 text-xs sm:text-sm font-semibold text-slate-700 hover:text-emerald-600 shadow-xs transition-colors"
+            >
+              <span className="hidden sm:inline">{nextFriend.nickname || nextFriend.title}</span>
+              <span className="sm:hidden">Next</span>
+              <ChevronRight className="w-4 h-4" />
+            </Link>
+          )}
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="max-w-6xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 md:py-8 pt-20 sm:pt-24">
-        {/* Profile Header */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden mb-6 sm:mb-8 animate-slideUp">
-          {/* Cover Image - Responsive Height */}
-          <div className="h-40 sm:h-48 md:h-56 lg:h-64 bg-gradient-to-r from-orange-400 to-green-400 relative overflow-hidden">
-            {/* Animated Background Pattern */}
-            <div className="absolute inset-0 opacity-10">
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent animate-shimmer"></div>
-            </div>
-
-            <div className="absolute bottom-4 sm:bottom-6 left-4 sm:left-8">
-              <div className="flex items-end space-x-4 sm:space-x-6">
-                {/* Profile Image with Animation */}
-                <div className="relative">
-                  <div className="w-30 h-30 sm:w-28 sm:h-28 md:w-32 md:h-32 lg:w-36 lg:h-36 rounded-2xl border-4 border-white shadow-2xl overflow-hidden animate-float-slow">
-                    <img
-                      src={friend.img}
-                      alt={friend.title}
-                      className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"
-                    />
-                  </div>
-                  {friend.isOnline && (
-                    <div className="absolute bottom-1 sm:bottom-2 right-1 sm:right-2 w-3 h-3 sm:w-4 sm:h-4 md:w-5 md:h-5 bg-green-500 rounded-full border-2 border-white shadow-md animate-pulse"></div>
-                  )}
-                  {/* Special Badge */}
-                  {friend.isSpecial && (
-                    <div className="absolute -top-2 -right-2">
-                      <div className="bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-xs px-2 py-1 rounded-full shadow-md flex items-center animate-bounce-slow">
-                        <Sparkles className="w-3 h-3 mr-1" />
-                        <span className="hidden sm:inline">Special</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Name & Role */}
-                <div className="pb-2 sm:pb-4">
-                  <h1 className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white leading-tight">
-                    {friend.fullName || friend.title}
-                  </h1>
-                  <p className="text-white/90 text-sm sm:text-base md:text-lg mt-1">{friend.role}</p>
-                  <div className="flex items-center flex-wrap gap-2 mt-2 sm:mt-3">
-                    <div className="flex items-center space-x-1 bg-white/20 backdrop-blur-sm px-2 sm:px-3 py-1 rounded-full">
-                      <Star className="w-3 h-3 sm:w-4 sm:h-4 text-yellow-300" />
-                      <span className="text-white text-sm font-medium">{friend.rating || '4.5'}</span>
-                    </div>
-                    {/* Categories */}
-                    {friend.categories?.slice(0, 2).map((cat, index) => (
-                      <span
-                        key={index}
-                        className="px-2 py-1 bg-white/20 backdrop-blur-sm text-white text-xs rounded-full"
-                      >
-                        {cat}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Buttons - Responsive */}
-            <div className="absolute top-4 right-4 sm:top-6 sm:right-6 flex space-x-2 sm:space-x-3">
+      {/* Main Container */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 space-y-6 sm:space-y-8">
+        {/* Profile Header Card */}
+        <Motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45 }}
+          className="bg-white rounded-[2rem] shadow-xl border border-slate-200/70 overflow-hidden"
+        >
+          {/* Gradient Banner */}
+          <div className="h-36 sm:h-48 bg-gradient-to-r from-orange-500 via-amber-500 to-emerald-500 relative">
+            <div className="absolute inset-0 bg-dot-grid opacity-20" />
+            <div className="absolute top-4 right-4 flex items-center gap-2">
               <button
                 onClick={handleShare}
-                className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
+                aria-label="Share profile"
+                className="w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                <Share2 className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white group-hover:rotate-12 transition-transform" />
+                <Share2 className="w-4 h-4" />
               </button>
               <button
-                id="like-btn"
-                onClick={handleLike}
-                className="w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
+                onClick={handleToggleLike}
+                aria-label="Like profile"
+                className="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full bg-white/20 hover:bg-white/30 backdrop-blur-md text-white text-xs font-semibold transition-colors cursor-pointer"
               >
-                <Heart className={`w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 ${
-                  isLiked ? 'fill-red-500 text-red-500 animate-heartBeat' : 'text-white'
-                } group-hover:scale-110 transition-transform`} />
+                <Heart
+                  className={`w-4 h-4 transition-transform ${
+                    isLiked ? "fill-rose-500 text-rose-500 scale-110" : ""
+                  }`}
+                />
+                <span>{isLiked ? "Liked" : "Like"}</span>
               </button>
             </div>
           </div>
 
-          {/* Profile Info - Responsive Grid */}
-          <div className="p-4 sm:p-6 md:p-8 pt-16 sm:pt-20 md:pt-24 lg:pt-28">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">
-              {/* Left Column */}
-              <div className="space-y-4 sm:space-y-6">
+          {/* Identity Row — clean overlap that never collides on mobile */}
+          <div className="px-5 sm:px-8 pb-7">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 -mt-14 sm:-mt-16 mb-6 relative z-10">
+              <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-5">
+                <div className="relative w-28 h-28 sm:w-36 sm:h-36 rounded-3xl border-4 border-white shadow-xl overflow-hidden bg-slate-100 shrink-0">
+                  <img
+                    src={friend.img}
+                    alt={friend.title}
+                    onError={handleImageError()}
+                    className="w-full h-full object-cover object-top"
+                  />
+                  {friend.isOnline && (
+                    <span
+                      title="Online"
+                      className="absolute bottom-2 right-2 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white"
+                    />
+                  )}
+                </div>
+
+                <div className="sm:pb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    {friend.isSpecial && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
+                        <Sparkles className="w-3 h-3" />
+                        Special Squad
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">
+                      <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+                      {friend.rating}
+                    </span>
+                    {daysUntilBday <= 30 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-semibold">
+                        <Cake className="w-3 h-3" />
+                        {daysUntilBday === 0 ? "Birthday Today!" : `B'day in ${daysUntilBday}d`}
+                      </span>
+                    )}
+                  </div>
+                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900">
+                    {friend.fullName || friend.title}
+                  </h1>
+                  <p className="text-sm sm:text-base font-medium text-slate-600 mt-0.5">
+                    {friend.role}
+                  </p>
+                </div>
+              </div>
+
+              {/* Quick Stats */}
+              <div className="flex items-center gap-3">
+                <div className="px-4 py-2.5 rounded-2xl bg-orange-50 border border-orange-100 text-center">
+                  <div className="text-lg sm:text-xl font-extrabold text-orange-600">
+                    {totalMessageCount}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-500">Messages</div>
+                </div>
+                <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-100 text-center">
+                  <div className="text-lg sm:text-xl font-extrabold text-emerald-600">
+                    {galleryItems.length}
+                  </div>
+                  <div className="text-[11px] font-semibold text-slate-500">Photos</div>
+                </div>
+              </div>
+            </div>
+
+            {/* 3-Column Overview Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-slate-100">
+              {/* Summary & Tags */}
+              <div className="space-y-4">
                 <div>
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">
-                    About
-                  </h3>
-                  <p className="text-gray-700 text-sm sm:text-base leading-relaxed">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    Snapshot
+                  </h2>
+                  <p className="text-sm sm:text-base text-slate-700 leading-relaxed">
                     {friend.description}
                   </p>
                 </div>
-
-                {/* Quick Stats */}
-                <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  <div className="bg-gray-50 rounded-xl p-3 sm:p-4 text-center transform hover:scale-105 transition-transform duration-300">
-                    <div className="text-xl sm:text-2xl font-bold text-orange-600">{friend.messages || 0}</div>
-                    <div className="text-xs sm:text-sm text-gray-500">Messages</div>
-                  </div>
-                  <div className="bg-gray-50 rounded-xl p-3 sm:p-4 text-center transform hover:scale-105 transition-transform duration-300">
-                    <div className="text-xl sm:text-2xl font-bold text-green-600">{friend.gallery?.length || 0}</div>
-                    <div className="text-xs sm:text-sm text-gray-500">Photos</div>
-                  </div>
-                </div>
-
-                {/* Tags */}
                 <div>
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">
-                    Tags
-                  </h3>
-                  <div className="flex flex-wrap gap-1 sm:gap-2">
-                    {friend.tags?.map((tag, index) => (
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    Vibe Tags
+                  </h2>
+                  <div className="flex flex-wrap gap-1.5">
+                    {friend.tags?.map((tag) => (
                       <span
-                        key={index}
-                        className="px-2 sm:px-3 py-1 bg-gradient-to-r from-orange-100 to-green-100 text-orange-700 text-xs sm:text-sm rounded-full font-medium transform hover:scale-105 transition-all duration-200"
+                        key={tag}
+                        className="px-3 py-1 rounded-full bg-gradient-to-r from-orange-50 to-emerald-50 border border-orange-200/60 text-orange-700 text-xs font-semibold"
                       >
                         {tag}
                       </span>
@@ -396,575 +360,537 @@ const FriendDetail = () => {
                 </div>
               </div>
 
-              {/* Middle Column */}
-              <div className="space-y-4 sm:space-y-6">
-                <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">
+              {/* Personal Details */}
+              <div className="space-y-3">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Personal Details
-                </h3>
-                
-                <div className="space-y-3 sm:space-y-4">
+                </h2>
+                <div className="grid grid-cols-2 gap-2.5">
                   {[
                     { icon: Calendar, label: "Birthday", value: friend.birthday },
                     { icon: MapPin, label: "Hometown", value: friend.hometown },
                     { icon: Users, label: "Joined", value: friend.joinDate },
                     { icon: Award, label: "Nickname", value: friend.nickname },
-                  ].map((item, index) => (
-                    <div 
-                      key={index}
-                      className="flex items-center space-x-3 p-2 sm:p-3 rounded-lg hover:bg-gray-50 transition-colors duration-200 animate-slideRight"
-                      style={{ animationDelay: `${index * 100}ms` }}
-                    >
-                      <item.icon className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs sm:text-sm text-gray-500">{item.label}</div>
-                        <div className="font-medium text-sm sm:text-base truncate">{item.value}</div>
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-100"
+                      >
+                        <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-0.5">
+                          <Icon className="w-3.5 h-3.5 text-orange-500" />
+                          <span>{item.label}</span>
+                        </div>
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {item.value}
+                        </p>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
-
-                {/* Favorites */}
-                {friend.favorites && (
-                  <div>
-                    <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">
-                      Favorites
-                    </h3>
-                    <div className="flex flex-wrap gap-1 sm:gap-2">
-                      {friend.favorites.map((fav, index) => (
-                        <span
-                          key={index}
-                          className="px-2 sm:px-3 py-1 bg-white border border-gray-200 text-gray-700 text-xs sm:text-sm rounded-full transform hover:scale-105 transition-all duration-200"
-                        >
-                          {fav}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
 
-              {/* Right Column */}
-              <div className="space-y-4 sm:space-y-6">
-                <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider">
+              {/* Connect */}
+              <div className="space-y-2.5">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Connect
-                </h3>
-                
-                <div className="space-y-3 sm:space-y-4">
-                  {friend.email && (
+                </h2>
+                {friend.email && (
+                  <div className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 gap-2">
                     <a
                       href={`mailto:${friend.email}`}
-                      className="flex items-center space-x-3 p-2 sm:p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-all duration-200 group hover:shadow-md"
+                      className="flex items-center gap-2.5 min-w-0 flex-1 hover:text-orange-600 transition-colors"
                     >
-                      <Mail className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 group-hover:text-orange-500 transition-colors flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs sm:text-sm text-gray-500">Email</div>
-                        <div className="font-medium text-sm truncate">{friend.email}</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-gray-300 group-hover:text-orange-500" />
+                      <Mail className="w-4 h-4 text-orange-500 shrink-0" />
+                      <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">
+                        {friend.email}
+                      </span>
                     </a>
-                  )}
-                  
-                  {friend.whatsapp && (
-                    <a
-                      href={`https://wa.me/${friend.whatsapp.replace(/\D/g, '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center space-x-3 p-2 sm:p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-all duration-200 group hover:shadow-md"
-                    >
-                      <Phone className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 group-hover:text-green-500 transition-colors flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs sm:text-sm text-gray-500">WhatsApp</div>
-                        <div className="font-medium text-sm">{friend.whatsapp}</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-gray-300 group-hover:text-green-500" />
-                    </a>
-                  )}
-                  
-                  {friend.instagram && (
-                    <a
-                      href={`https://instagram.com/${friend.instagram.replace('@', '')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center space-x-3 p-2 sm:p-3 bg-gray-50 rounded-xl hover:bg-gray-100 transition-all duration-200 group hover:shadow-md"
-                    >
-                      <Instagram className="w-4 h-4 sm:w-5 sm:h-5 text-gray-400 group-hover:text-pink-500 transition-colors flex-shrink-0" />
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs sm:text-sm text-gray-500">Instagram</div>
-                        <div className="font-medium text-sm">{friend.instagram}</div>
-                      </div>
-                      <ExternalLink className="w-4 h-4 text-gray-300 group-hover:text-pink-500" />
-                    </a>
-                  )}
-                </div>
-
-                {/* Social Share */}
-                <div>
-                  <h3 className="text-xs sm:text-sm font-semibold text-gray-500 uppercase tracking-wider mb-2 sm:mb-3">
-                    Share Profile
-                  </h3>
-                  <div className="flex space-x-2 sm:space-x-3">
-                    {[
-                      { icon: Facebook, color: 'bg-blue-500 hover:bg-blue-600' },
-                      { icon: Twitter, color: 'bg-sky-400 hover:bg-sky-500' },
-                      { icon: Linkedin, color: 'bg-blue-700 hover:bg-blue-800' },
-                    ].map((social, index) => (
-                      <button
-                        key={index}
-                        className={`w-8 h-8 sm:w-10 sm:h-10 ${social.color} text-white rounded-full flex items-center justify-center transition-all duration-300 transform hover:scale-110 hover:rotate-12`}
-                      >
-                        <social.icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs Navigation */}
-        <div id="tab-content" className="bg-white rounded-2xl shadow-lg mb-6 sm:mb-8 animate-slideUp animation-delay-100">
-          <div className="flex overflow-x-auto scrollbar-hide">
-            {['about', 'gallery', 'memories', 'messages'].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => handleTabClick(tab)}
-                className={`flex-1 min-w-[120px] sm:min-w-0 py-3 sm:py-4 text-center font-medium text-sm sm:text-base transition-all duration-300 whitespace-nowrap ${
-                  activeTab === tab
-                    ? 'text-orange-600 border-b-2 border-orange-600'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {tab.charAt(0).toUpperCase() + tab.slice(1)}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab Content */}
-          <div className="p-4 sm:p-6 md:p-8">
-            {activeTab === 'about' && (
-              <div className="space-y-4 sm:space-y-6 animate-fadeIn">
-                <div>
-                  <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-3 sm:mb-4">Detailed Story</h3>
-                  <p className="text-gray-700 leading-relaxed text-sm sm:text-base md:text-lg whitespace-pre-line">
-                    {friend.about}
-                  </p>
-                </div>
-                
-                {friend.shortAbout && (
-                  <div className="bg-gradient-to-r from-orange-50 to-green-50 rounded-2xl p-4 sm:p-6 border border-orange-100 transform hover:scale-105 transition-transform duration-300">
-                    <div className="flex items-start space-x-3">
-                      <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-orange-500 mt-1 flex-shrink-0" />
-                      <div>
-                        <h4 className="text-base sm:text-lg font-semibold text-gray-800 mb-2">In Their Words</h4>
-                        <p className="text-gray-700 italic text-sm sm:text-base md:text-lg">{friend.shortAbout}</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {activeTab === 'gallery' && (
-  <div className="animate-fadeIn">
-
-    {/* HEADER */}
-    <div className="flex justify-between items-center mb-4 sm:mb-6">
-      <h3 className="text-xl sm:text-2xl font-bold text-gray-800">Photo Gallery</h3>
-      <span className="text-sm text-gray-500">
-        {friend.gallery?.length || 0} items
-      </span>
-    </div>
-
-    {/* GALLERY GRID */}
-    {friend.gallery && friend.gallery.length > 0 ? (
-      <div
-        ref={imageContainerRef}
-        className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 sm:gap-3 md:gap-4"
-      >
-        {friend.gallery.map((img, index) => (
-          <div
-            key={index}
-            className="aspect-square rounded-xl overflow-hidden cursor-pointer group relative animate-slideUp"
-            style={{ animationDelay: `${index * 100}ms` }}
-            onClick={() => setSelectedImage(img)}
-          >
-            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-10 flex items-center justify-center">
-              <Maximize2 className="w-6 h-6 text-white" />
-            </div>
-
-            <img
-              src={img}
-              alt={`${friend.title} ${index + 1}`}
-              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-            />
-
-            {/* Icon */}
-            <div className="absolute top-2 right-2 w-6 h-6 bg-black/50 rounded-full flex items-center justify-center">
-              {img.includes('.mp4') || img.includes('.mov') ? (
-                <Video className="w-3 h-3 text-white" />
-              ) : (
-                <CameraIcon className="w-3 h-3 text-white" />
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    ) : (
-      <div className="text-center py-8 sm:py-12">
-        <CameraIcon className="w-12 h-12 sm:w-16 sm:h-16 text-gray-300 mx-auto mb-4 animate-bounce" />
-        <p className="text-gray-500">No photos available yet.</p>
-      </div>
-    )}
-
-    {/* FULLSCREEN IMAGE POPUP (LIGHTBOX) */}
-    {selectedImage && (
-      <div
-        className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4"
-        onClick={() => setSelectedImage(null)}
-      >
-        {/* CLOSE BUTTON */}
-        <button
-          onClick={() => setSelectedImage(null)}
-          className="absolute top-6 right-6 px-4 py-2 bg-pink-600 text-white font-semibold rounded-lg shadow hover:bg-pink-700 transition"
-        >
-          Close ✖
-        </button>
-
-        {/* IMAGE */}
-        <img
-          src={selectedImage}
-          alt="Expanded"
-          className="w-full max-w-3xl max-h-[80vh] object-contain rounded-lg"
-          onClick={(e) => e.stopPropagation()}
-        />
-      </div>
-    )}
-
-  </div>
-)}
-
-
-            {activeTab === 'memories' && (
-              <div className="animate-fadeIn">
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4 sm:mb-6">Shared Memories</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                  {['Indradhanu', 'Traditional Day', 'Oracle Yatra', 'College Days'].map((memory, index) => (
-                    <div 
-                      key={index} 
-                      className="bg-gray-50 rounded-xl p-4 sm:p-6 hover:bg-gray-100 transition-all duration-300 transform hover:-translate-y-1 hover:shadow-md animate-slideRight"
-                      style={{ animationDelay: `${index * 200}ms` }}
-                    >
-                      <div className="flex items-center space-x-3 mb-3">
-                        <Calendar className="w-5 h-5 text-orange-500 flex-shrink-0" />
-                        <h4 className="text-base sm:text-lg font-semibold">{memory}</h4>
-                      </div>
-                      <p className="text-gray-600 text-sm sm:text-base">
-                        Beautiful moments shared together during {memory.toLowerCase()}. Lots of laughter and unforgettable memories.
-                      </p>
-                      <div className="flex space-x-2 mt-4">
-                        <span className="px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-xs sm:text-sm">
-                          15 Photos
-                        </span>
-                        <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs sm:text-sm">
-                          2 Videos
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'messages' && (
-              <div className="animate-fadeIn">
-                <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4 sm:mb-6">Leave a Message</h3>
-                <div className="max-w-2xl mx-auto">
-                  <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 mb-4">
-                    <div className="flex items-start space-x-3 mb-4">
-                      <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
-                        <img src={friend.img} alt={friend.title} className="w-full h-full object-cover" />
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center space-x-2 mb-1">
-                          <span className="font-semibold">{friend.title}</span>
-                          <span className="text-xs text-gray-500">• Just now</span>
-                        </div>
-                        <p className="text-gray-700">Send me a message! I'd love to hear from you! 😊</p>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <textarea
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    className="w-full h-32 sm:h-40 p-4 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-300 resize-none"
-                    placeholder={`Write a sweet message for ${friend.title}...`}
-                  />
-                  <div className="flex flex-col sm:flex-row justify-between items-center mt-4 space-y-4 sm:space-y-0">
-                    <div className="flex space-x-2">
-                      <button className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
-                        <Camera className="w-4 h-4 text-gray-600" />
-                      </button>
-                      <button className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
-                        <ThumbsUp className="w-4 h-4 text-gray-600" />
-                      </button>
-                    </div>
                     <button
-                      onClick={handleSendMessage}
-                      disabled={!message.trim()}
-                      className={`px-6 py-3 rounded-xl font-semibold transition-all duration-300 transform hover:-translate-y-1 ${
-                        message.trim()
-                          ? 'bg-gradient-to-r from-orange-500 to-green-500 text-white hover:shadow-lg'
-                          : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                      }`}
+                      onClick={() => copyToClipboard(friend.email, "Email copied!")}
+                      aria-label="Copy email"
+                      className="p-1.5 rounded-lg hover:bg-white text-slate-400 hover:text-slate-700 cursor-pointer"
                     >
-                      <MessageCircle className="w-5 h-5 inline mr-2" />
-                      Send Message
+                      <Copy className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                </div>
+                )}
+
+                {friend.whatsapp && (
+                  <div className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 gap-2">
+                    <a
+                      href={`https://wa.me/${friend.whatsapp.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2.5 min-w-0 flex-1 hover:text-emerald-600 transition-colors"
+                    >
+                      <Phone className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span className="text-xs sm:text-sm font-medium text-slate-800 truncate">
+                        {friend.whatsapp}
+                      </span>
+                    </a>
+                    <button
+                      onClick={() => copyToClipboard(friend.whatsapp, "Number copied!")}
+                      aria-label="Copy WhatsApp number"
+                      className="p-1.5 rounded-lg hover:bg-white text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {friend.instagram && (
+                  <a
+                    href={`https://instagram.com/${friend.instagram.replace("@", "")}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:border-pink-200 transition-colors group"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Instagram className="w-4 h-4 text-pink-500 shrink-0" />
+                      <span className="text-xs sm:text-sm font-medium text-slate-800 truncate group-hover:text-pink-600">
+                        {friend.instagram}
+                      </span>
+                    </div>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-pink-500" />
+                  </a>
+                )}
               </div>
-            )}
+            </div>
+          </div>
+        </Motion.div>
+
+        {/* Tabs Card */}
+        <div className="bg-white rounded-[2rem] shadow-lg border border-slate-200/70 overflow-hidden">
+          <div className="flex overflow-x-auto scrollbar-hide border-b border-slate-100 px-3 sm:px-6 pt-2">
+            {[
+              { id: "about", label: "Story & Favorites" },
+              { id: "gallery", label: `Gallery (${galleryItems.length})` },
+              { id: "memories", label: "Shared Memories" },
+              { id: "messages", label: `Squad Wall (${wallMessages.length})` },
+            ].map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`relative shrink-0 px-4 sm:px-6 py-3.5 text-sm font-semibold transition-colors cursor-pointer ${
+                    active ? "text-orange-600" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  {tab.label}
+                  {active && (
+                    <Motion.span
+                      layoutId="friendDetailTabUnderline"
+                      transition={{ type: "spring", stiffness: 360, damping: 28 }}
+                      className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-gradient-to-r from-orange-500 to-emerald-500"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="p-5 sm:p-8">
+            <AnimatePresence mode="wait">
+              {activeTab === "about" && (
+                <Motion.div
+                  key="about"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25 }}
+                  className="space-y-6"
+                >
+                  <div>
+                    <h3 className="text-xl font-bold text-slate-900 mb-3">
+                      Detailed Story
+                    </h3>
+                    <p className="text-slate-700 leading-relaxed text-sm sm:text-base whitespace-pre-line">
+                      {friend.about}
+                    </p>
+                  </div>
+
+                  {friend.shortAbout && (
+                    <div className="rounded-2xl bg-gradient-to-r from-orange-50 via-amber-50/70 to-emerald-50 p-5 sm:p-6 border border-orange-200/60 flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-3">
+                        <Sparkles className="w-5 h-5 text-orange-500 mt-1 shrink-0" />
+                        <div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-orange-700 mb-1.5">
+                            In Their Words
+                          </h4>
+                          <p className="font-editorial text-xl sm:text-2xl italic text-slate-800 leading-snug">
+                            {friend.shortAbout}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() =>
+                          copyToClipboard(friend.shortAbout, "Shayari copied!")
+                        }
+                        aria-label="Copy quote"
+                        className="p-2 rounded-xl bg-white/80 hover:bg-white text-slate-500 hover:text-orange-600 shadow-xs shrink-0 cursor-pointer"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  {friend.favorites && (
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
+                        Favorites &amp; Interests
+                      </h4>
+                      <div className="flex flex-wrap gap-2">
+                        {friend.favorites.map((fav) => (
+                          <span
+                            key={fav}
+                            className="px-3.5 py-1.5 rounded-full bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold"
+                          >
+                            {fav}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </Motion.div>
+              )}
+
+              {activeTab === "gallery" && (
+                <Motion.div
+                  key="gallery"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <div className="flex items-center justify-between mb-5">
+                    <h3 className="text-xl font-bold text-slate-900">Photo Gallery</h3>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {galleryItems.length} items • Tap to expand
+                    </span>
+                  </div>
+
+                  {galleryItems.length > 0 ? (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+                      {galleryItems.map((img, index) => (
+                        <button
+                          key={index}
+                          onClick={() => setLightboxIndex(index)}
+                          className="group relative aspect-square rounded-2xl overflow-hidden bg-slate-100 shadow-xs hover:shadow-xl transition-all cursor-pointer"
+                        >
+                          <img
+                            src={img}
+                            alt={`${friend.title} ${index + 1}`}
+                            loading="lazy"
+                            onError={handleImageError()}
+                            className="w-full h-full object-cover object-top group-hover:scale-110 transition-transform duration-500"
+                          />
+                          <div className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                            <Maximize2 className="w-6 h-6 text-white" />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12">
+                      <Camera className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+                      <p className="text-slate-500 text-sm">No photos available yet.</p>
+                    </div>
+                  )}
+                </Motion.div>
+              )}
+
+              {activeTab === "memories" && (
+                <Motion.div
+                  key="memories"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25 }}
+                >
+                  <h3 className="text-xl font-bold text-slate-900 mb-5">
+                    Shared Memories
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {memoryEvents.map((ev) => (
+                      <Link
+                        key={ev.title}
+                        to={ev.to}
+                        className="group p-5 rounded-2xl bg-slate-50 hover:bg-orange-50/60 border border-slate-200/70 hover:border-orange-200 transition-all flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-2">
+                            <h4 className="font-bold text-slate-900 group-hover:text-orange-600 transition-colors">
+                              {ev.title}
+                            </h4>
+                            <span className="px-2.5 py-0.5 rounded-full bg-white text-xs font-semibold text-emerald-700 border border-slate-200">
+                              {ev.badge}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-600">{ev.desc}</p>
+                        </div>
+                        <span className="mt-4 text-xs font-bold text-orange-600 inline-flex items-center gap-1">
+                          Explore Album →
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                </Motion.div>
+              )}
+
+              {activeTab === "messages" && (
+                <Motion.div
+                  key="messages"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.25 }}
+                  className="max-w-2xl mx-auto space-y-6"
+                >
+                  <form
+                    onSubmit={handlePostMessage}
+                    className="bg-slate-50 rounded-2xl p-5 border border-slate-200/70 space-y-4"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <input
+                        type="text"
+                        value={senderName}
+                        onChange={(e) => setSenderName(e.target.value)}
+                        placeholder="Your name (e.g. Sid, Diksha...)"
+                        className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400"
+                      />
+                      <div className="flex items-center gap-1.5 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200">
+                        {["❤️", "🎉", "🔥", "😂", "✨"].map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            onClick={() => setMood(emoji)}
+                            className={`w-8 h-8 rounded-lg text-base flex items-center justify-center transition-transform cursor-pointer ${
+                              mood === emoji
+                                ? "bg-orange-100 scale-110"
+                                : "hover:bg-slate-100"
+                            }`}
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <textarea
+                      rows={3}
+                      value={messageText}
+                      onChange={(e) => setMessageText(e.target.value)}
+                      placeholder={`Write a note or memory for ${friend.title}...`}
+                      className="w-full p-4 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 resize-none"
+                    />
+
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={!messageText.trim()}
+                        className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-gradient-to-r from-orange-500 to-emerald-500 text-white text-sm font-semibold shadow-sm disabled:opacity-40 cursor-pointer"
+                      >
+                        <Send className="w-4 h-4" />
+                        <span>Post Note</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  <div className="space-y-3">
+                    {wallMessages.length === 0 ? (
+                      <div className="text-center py-6 text-sm text-slate-500">
+                        Be the first to drop a memory note on {friend.nickname || friend.title}&apos;s wall!
+                      </div>
+                    ) : (
+                      wallMessages.map((msg) => (
+                        <div
+                          key={msg.id}
+                          className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-start gap-3"
+                        >
+                          <div className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center text-lg shrink-0">
+                            {msg.mood}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <span className="font-bold text-sm text-slate-900">
+                                {msg.author}
+                              </span>
+                              <span className="text-xs text-slate-400">
+                                {msg.createdAt}
+                              </span>
+                            </div>
+                            <p className="text-sm text-slate-700">{msg.text}</p>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </Motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* Related Friends */}
-        <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 md:p-8 animate-slideUp animation-delay-200">
-          <h3 className="text-xl sm:text-2xl font-bold text-gray-800 mb-4 sm:mb-6">Other Amazing Friends</h3>
-          <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3 md:gap-4">
+        {/* Other Friends Strip */}
+        <div className="bg-white rounded-[2rem] shadow-lg border border-slate-200/70 p-6 sm:p-8">
+          <div className="flex items-center justify-between mb-5">
+            <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+              Other Amazing Friends
+            </h3>
+            <Link
+              to="/friends"
+              className="text-xs sm:text-sm font-semibold text-orange-600 hover:underline"
+            >
+              View All →
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-4">
             {friends
-              .filter(f => f.slug !== slug)
+              .filter((f) => f.slug !== slug)
               .slice(0, 6)
-              .map((f, index) => (
+              .map((f) => (
                 <Link
                   key={f.slug}
                   to={`/friends/${f.slug}`}
-                  className="group block text-center animate-slideUp"
-                  style={{ animationDelay: `${index * 100}ms` }}
+                  className="group text-center"
                 >
-                  <div className="relative mb-2 sm:mb-3 mx-auto">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16 rounded-full overflow-hidden border-2 border-white shadow-md group-hover:border-orange-300 transition-all duration-300 group-hover:scale-110">
-                      <img
-                        src={f.img}
-                        alt={f.title}
-                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                      />
-                    </div>
+                  <div className="relative w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-2">
+                    <img
+                      src={f.img}
+                      alt={f.title}
+                      onError={handleImageError()}
+                      className="w-full h-full rounded-2xl object-cover object-top border-2 border-white shadow-md group-hover:scale-108 group-hover:border-orange-300 transition-all"
+                    />
                     {f.isOnline && (
-                      <div className="absolute bottom-0 right-0 w-2 h-2 sm:w-3 sm:h-3 bg-green-500 rounded-full border-2 border-white" />
+                      <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-white" />
                     )}
                   </div>
-                  <div className="text-xs sm:text-sm font-medium text-gray-700 group-hover:text-orange-600 truncate">
-                    {f.nickname || f.title.split(' ')[0]}
-                  </div>
+                  <p className="text-xs font-semibold text-slate-700 group-hover:text-orange-600 truncate">
+                    {f.nickname || f.title.split(" ")[0]}
+                  </p>
                 </Link>
               ))}
           </div>
         </div>
       </div>
 
-      {/* Enhanced Image Modal */}
-      {isModalOpen && selectedImage && (
-        <div className="fixed inset-0 z-50 animate-fadeIn">
-          {/* Backdrop */}
-          <div 
-            className="absolute inset-0 bg-black/90 backdrop-blur-sm"
-            onClick={() => setIsModalOpen(false)}
-          />
-          
-          {/* Modal Content */}
-          <div className="relative h-full flex items-center justify-center p-2 sm:p-4">
-            {/* Navigation Buttons */}
-            <button
-              onClick={handlePrevImage}
-              className="absolute left-2 sm:left-4 lg:left-8 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
-            >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white group-hover:scale-110 transition-transform" />
-            </button>
-            
-            <button
-              onClick={handleNextImage}
-              className="absolute right-2 sm:right-4 lg:right-8 top-1/2 -translate-y-1/2 z-10 w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
-            >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white group-hover:scale-110 transition-transform" />
-            </button>
-
-            {/* Close Button */}
-            <button
-              onClick={() => setIsModalOpen(false)}
-              className="absolute top-4 right-4 sm:top-6 sm:right-6 z-10 w-8 h-8 sm:w-10 sm:h-10 md:w-12 md:h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:rotate-90"
-            >
-              <X className="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white group-hover:scale-110 transition-transform" />
-            </button>
-
-            {/* Media Controls */}
-            <div className="absolute bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 z-10 flex items-center space-x-2 sm:space-x-4">
+      {/* Unified Animated Lightbox */}
+      <AnimatePresence>
+        {lightboxIndex !== null && galleryItems[lightboxIndex] && (
+          <Motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4"
+            onClick={() => setLightboxIndex(null)}
+            onTouchStart={(e) => setTouchStartX(e.targetTouches[0].clientX)}
+            onTouchEnd={(e) => {
+              if (touchStartX === null) return;
+              const delta = touchStartX - e.changedTouches[0].clientX;
+              if (delta > 50)
+                setLightboxIndex((i) => (i + 1) % galleryItems.length);
+              if (delta < -50)
+                setLightboxIndex(
+                  (i) => (i - 1 + galleryItems.length) % galleryItems.length
+                );
+              setTouchStartX(null);
+            }}
+          >
+            <div className="absolute top-4 right-4 flex items-center gap-2 z-20">
               <button
-                onClick={() => document.documentElement.requestFullscreen()}
-                className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDownload(galleryItems[lightboxIndex]);
+                }}
+                aria-label="Download photo"
+                className="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
               >
-                <Maximize2 className="w-4 h-4 sm:w-5 sm:h-5 text-white group-hover:scale-110" />
+                <Download className="w-4 h-4" />
               </button>
-              
               <button
-                onClick={handleDownload}
-                className="w-8 h-8 sm:w-10 sm:h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center hover:bg-white/30 transition-all duration-300 group hover:scale-110"
+                onClick={() => setLightboxIndex(null)}
+                aria-label="Close lightbox"
+                className="w-10 h-10 rounded-full bg-white/15 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
               >
-                <Download className="w-4 h-4 sm:w-5 sm:h-5 text-white group-hover:scale-110" />
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Media Display */}
-            <div className="relative max-w-full max-h-[85vh]">
-              <div className="bg-black/50 rounded-2xl overflow-hidden shadow-2xl">
-                {selectedImage.includes('.mp4') || selectedImage.includes('.mov') ? (
-                  <video
-                    controls
-                    autoPlay
-                    className="max-h-[70vh] w-auto object-contain"
-                    controlsList="nodownload"
-                  >
-                    <source src={selectedImage} type="video/mp4" />
-                  </video>
-                ) : (
-                  <img
-                    src={selectedImage}
-                    alt="Full size"
-                    className="max-h-[70vh] w-auto object-contain"
-                  />
-                )}
-              </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIndex(
+                  (i) => (i - 1 + galleryItems.length) % galleryItems.length
+                );
+              }}
+              aria-label="Previous photo"
+              className="hidden sm:flex absolute left-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
 
-              {/* Media Info */}
-              <div className="mt-4 sm:mt-6 text-center">
-                <h3 className="text-lg sm:text-xl md:text-2xl font-bold text-white mb-2">
-                  {friend.title} - Image {currentImageIndex + 1} of {friend.gallery?.length}
-                </h3>
-              </div>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIndex((i) => (i + 1) % galleryItems.length);
+              }}
+              aria-label="Next photo"
+              className="hidden sm:flex absolute right-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white items-center justify-center cursor-pointer"
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
 
-              {/* Thumbnail Strip */}
-              {friend.gallery && friend.gallery.length > 1 && (
-                <div className="absolute -bottom-16 sm:-bottom-20 left-0 right-0">
-                  <div className="max-w-4xl mx-auto px-2 sm:px-4">
-                    <div className="flex overflow-x-auto space-x-2 py-2 scrollbar-hide">
-                      {friend.gallery.map((img, idx) => (
-                        <button
-                          key={idx}
-                          onClick={() => {
-                            setCurrentImageIndex(idx);
-                            setSelectedImage(img);
-                          }}
-                          className={`flex-shrink-0 w-12 h-12 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
-                            idx === currentIndex
-                              ? "border-orange-500 scale-110"
-                              : "border-transparent hover:border-white/50"
-                          }`}
-                        >
-                          <img
-                            src={img}
-                            alt=""
-                            className="w-full h-full object-cover"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
+            <Motion.img
+              key={lightboxIndex}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.22 }}
+              src={galleryItems[lightboxIndex]}
+              alt={`${friend.title} ${lightboxIndex + 1}`}
+              onError={handleImageError()}
+              onClick={(e) => e.stopPropagation()}
+              className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            />
+
+            <div className="mt-4 flex items-center gap-4 text-white/80 text-sm">
+              <span>
+                {friend.title} • {lightboxIndex + 1} / {galleryItems.length}
+              </span>
             </div>
-          </div>
-        </div>
-      )}
 
-      {/* Custom Animations */}
-      <style jsx>{`
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes slideUp {
-          from { 
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to { 
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-        @keyframes slideRight {
-          from { 
-            opacity: 0;
-            transform: translateX(-20px);
-          }
-          to { 
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-        @keyframes bounceX {
-          0%, 100% { transform: translateX(0); }
-          50% { transform: translateX(-5px); }
-        }
-        @keyframes heartBeat {
-          0% { transform: scale(1); }
-          25% { transform: scale(1.2); }
-          50% { transform: scale(1); }
-          75% { transform: scale(1.1); }
-          100% { transform: scale(1); }
-        }
-        @keyframes floatSlow {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-10px); }
-        }
-        @keyframes bounce-slow {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-10px); }
-        }
-        @keyframes shimmer {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
-        }
-        
-        .animate-fadeIn {
-          animation: fadeIn 0.5s ease-out;
-        }
-        .animate-slideUp {
-          animation: slideUp 0.6s ease-out;
-        }
-        .animate-slideRight {
-          animation: slideRight 0.6s ease-out;
-        }
-        .animate-bounceX {
-          animation: bounceX 0.5s ease-in-out;
-        }
-        .animate-heartBeat {
-          animation: heartBeat 0.6s ease-in-out;
-        }
-        .animate-float-slow {
-          animation: floatSlow 3s ease-in-out infinite;
-        }
-        .animate-bounce-slow {
-          animation: bounce-slow 2s ease-in-out infinite;
-        }
-        .animate-shimmer {
-          animation: shimmer 2s infinite;
-        }
-        .animation-delay-100 {
-          animation-delay: 100ms;
-        }
-        .animation-delay-200 {
-          animation-delay: 200ms;
-        }
-        .scrollbar-hide {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-        .scrollbar-hide::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
+            {/* Mobile Prev/Next */}
+            <div
+              className="flex sm:hidden gap-3 mt-4 w-full max-w-xs"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() =>
+                  setLightboxIndex(
+                    (i) => (i - 1 + galleryItems.length) % galleryItems.length
+                  )
+                }
+                className="flex-1 py-2.5 rounded-full bg-white/15 text-white text-sm font-semibold"
+              >
+                ← Prev
+              </button>
+              <button
+                onClick={() =>
+                  setLightboxIndex((i) => (i + 1) % galleryItems.length)
+                }
+                className="flex-1 py-2.5 rounded-full bg-white/15 text-white text-sm font-semibold"
+              >
+                Next →
+              </button>
+            </div>
+          </Motion.div>
+        )}
+      </AnimatePresence>
+
+      <Footer />
     </div>
   );
 };
